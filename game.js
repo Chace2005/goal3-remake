@@ -620,23 +620,37 @@
           continue;
         }
 
-        // Action timers (kick, punch, tackle, bicycle)
+        // Action timers (kick, punch, air_punch, tackle, air_kick, bicycle)
         if (p.stateTimer > 0) {
           p.stateTimer--;
           if (p.state === 'tackle') {
             p.vx *= 0.92;
             p.vy *= 0.92;
             if (this.frame % 2 === 0) {
-              // Profession-specific tackle trail!
               this._spawnParticles(p.x - p.facing * 5, p.y, 3, p.team.tackleColor || '#86efac', 3, 2.1);
             }
             const tRange = p.team.tackleEffect === 'shield' ? 27 : 22;
             this._checkCombatHit(p, tRange, 4.9, 50, 'tackle');
-          } else if (p.state === 'punch') {
-            p.vx *= 0.82;
-            p.vy *= 0.82;
-            if (p.stateTimer > 4) {
-              this._checkCombatHit(p, 23, p.team.punchKnock || 5.6, 60, 'punch');
+          } else if (p.state === 'punch' || p.state === 'air_punch') {
+            if (p.state === 'punch') {
+              p.vx *= 0.84;
+              p.vy *= 0.84;
+            } else {
+              p.vx *= 0.95;
+              p.vy *= 0.92;
+            }
+            // Active hit window matches the visual strike phase (after anticipation wind-up!)
+            if (p.stateTimer <= 16 && p.stateTimer >= 5) {
+              this._checkCombatHit(p, 26, (p.team.punchKnock || 5.6) * (p.state === 'air_punch' ? 1.12 : 1), 60, 'punch', p.state === 'air_punch' ? 36 : 24);
+            }
+          } else if (p.state === 'air_kick') {
+            p.vx *= 0.96;
+            p.vy *= 0.92;
+            if (this.frame % 2 === 0) {
+              this._spawnParticles(p.x - p.facing * 8, p.y, p.z + 6, '#e0f2fe', 2, 1.8);
+            }
+            if (p.stateTimer > 3) {
+              this._checkCombatHit(p, 26, 5.2, 54, 'air_kick', 36);
             }
           }
           if (p.stateTimer === 0 && p.z === 0) p.state = 'idle';
@@ -736,7 +750,7 @@
       const hasBall = this.ball.owner === p;
       const nearAirBall = !this.ball.owner && Math.hypot(this.ball.x - p.x, this.ball.y - p.y) < 28 && Math.abs(this.ball.z - p.z) < 26;
 
-      // Shoot / Bicycle Super Shot / Profession Tool Strike
+      // Shoot / Bicycle Super Shot / Ground & Air Profession Tool Strike
       if (input.shoot) {
         if (hasBall || (p.z > 6 && nearAirBall)) {
           const isAir = p.z > 6;
@@ -751,10 +765,20 @@
           this.audio.punch();
           this._spawnHitText(p.x + p.facing * 12, p.y, p.z + 6, p.team.punchName || '¡GOLPE!', p.team.punchColor || '#facc15');
           this._spawnParticles(p.x + p.facing * 16, p.y, 16, p.team.punchColor || '#facc15', 5, 2.2);
+        } else {
+          // JUMPING AXE / TOOL STRIKE!
+          p.state = 'air_punch';
+          p.stateTimer = 22;
+          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 3.8;
+          p.vy = input.dy * 1.6;
+          p.vz = Math.min(p.vz, 1.4);
+          this.audio.punch();
+          this._spawnHitText(p.x + p.facing * 12, p.y, p.z + 10, `${p.team.punchName || '¡GOLPE!'} AÉREO`, p.team.punchColor || '#facc15');
+          this._spawnParticles(p.x + p.facing * 14, p.y, p.z + 16, p.team.punchColor || '#facc15', 6, 2.5);
         }
       }
 
-      // Pass / Profession Slide Tackle
+      // Pass / Profession Slide Tackle / Flying Jump Kick!
       if (input.pass) {
         if (hasBall) {
           this._passBall(p, input.dx, input.dy);
@@ -765,6 +789,15 @@
           p.vy = input.dy * 2.1;
           this.audio.kick();
           this._spawnHitText(p.x + p.facing * 10, p.y, p.z + 4, p.team.tackleName || '¡BARRIDA!', p.team.tackleColor || '#38bdf8');
+        } else {
+          // CLASSIC KUNIO-KUN FLYING JUMP KICK!
+          p.state = 'air_kick';
+          p.stateTimer = 20;
+          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.9;
+          p.vy = input.dy * 1.8;
+          p.vz = Math.max(p.vz, 0.9);
+          this.audio.kick();
+          this._spawnHitText(p.x + p.facing * 10, p.y, p.z + 8, '¡PATADA VOLADORA!', '#fde047');
         }
       }
     }
@@ -773,16 +806,25 @@
       this.shockwaves.push({ x, y, z, r: 4, maxR, color, life: 16, maxLife: 16 });
     }
 
-    _checkCombatHit(attacker, range, knockSpeed, stunDuration, attackKind = 'punch') {
+    _checkCombatHit(attacker, range, knockSpeed, stunDuration, attackKind = 'punch', zTolerance = 24) {
       for (const target of this.players) {
         if (target.teamIdx === attacker.teamIdx) continue;
         if (target.stunTimer > 0 || target.shockTimer > 0 || target.invulnTimer > 0) continue;
         const dist = Math.hypot(target.x - attacker.x, (target.y - attacker.y) * 1.3);
-        if (dist < range && Math.abs(target.z - attacker.z) < 22) {
+        if (dist < range && Math.abs(target.z - attacker.z) < zTolerance) {
           const isPunch = attackKind === 'punch';
-          const bloodAmt = isPunch ? (attacker.team.punchBlood || 14) : (attacker.team.tackleBlood || 12);
-          const label = isPunch ? (attacker.team.punchName || '¡POW!') : (attacker.team.tackleName || '¡BARRIDA!');
-          const color = isPunch ? (attacker.team.punchColor || '#facc15') : (attacker.team.tackleColor || '#38bdf8');
+          const isAirKick = attackKind === 'air_kick';
+          const bloodAmt = isPunch ? (attacker.team.punchBlood || 14) : (isAirKick ? 14 : (attacker.team.tackleBlood || 12));
+          const label = isPunch
+            ? (attacker.team.punchName || '¡POW!')
+            : isAirKick
+              ? '¡PATADÓN!'
+              : (attacker.team.tackleName || '¡BARRIDA!');
+          const color = isPunch
+            ? (attacker.team.punchColor || '#facc15')
+            : isAirKick
+              ? '#fde047'
+              : (attacker.team.tackleColor || '#38bdf8');
 
           // Tight, punchy knockback so opponents tumble nearby instead of flying across the field!
           const tunedKnock = knockSpeed * 0.46 * attacker.team.stats.tackle;
@@ -790,14 +832,14 @@
             target,
             attacker.facing * tunedKnock,
             (target.y - attacker.y) * 0.06,
-            isPunch ? 2.5 : 2.1,
+            isPunch ? 2.5 : (isAirKick ? 2.9 : 2.1),
             Math.round(stunDuration * 0.82),
             { bloodCount: bloodAmt, label, color, dirX: attacker.facing }
           );
           this._spawnShockwave(target.x, target.y, target.z + 14, color, 20);
 
           // Special profession status effects!
-          if ((isPunch && attacker.team.punchShock) || (!isPunch && attacker.team.tackleEffect === 'sparks')) {
+          if ((isPunch && attacker.team.punchShock) || (!isPunch && !isAirKick && attacker.team.tackleEffect === 'sparks')) {
             target.shockTimer = 34;
             this.audio.lightning();
           }

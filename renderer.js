@@ -761,79 +761,143 @@
       };
     }
 
-    _drawProfessionTool(ctx, p, bobY, frame) {
-      const tool = p.team.punchTool;
-      // Smooth dynamic swing angle across the 22-frame punch window!
+    _getSwingAnim(p) {
       const prog = Math.max(0, Math.min(1, (22 - (p.stateTimer || 0)) / 22));
-      const swing = -0.75 + Math.sin(prog * Math.PI) * 1.45;
+      let armAngle = 0;
+      let torsoLean = 0;
+      let striking = false;
+      if (prog < 0.28) {
+        // Phase 1: Wind-up (pull arm & torso back/up!)
+        const t = prog / 0.28;
+        const ease = 1 - Math.pow(1 - t, 2);
+        armAngle = -1.65 * ease;
+        torsoLean = -0.18 * ease;
+      } else if (prog < 0.58) {
+        // Phase 2: Fast downward/forward Strike!
+        const t = (prog - 0.28) / 0.30;
+        const ease = t * t * (3 - 2 * t);
+        armAngle = -1.65 + 2.55 * ease; // -1.65 -> +0.90 rad
+        torsoLean = -0.18 + 0.44 * ease; // leans forward into the chop!
+        striking = true;
+      } else {
+        // Phase 3: Follow-through & recovery
+        const t = (prog - 0.58) / 0.42;
+        armAngle = 0.90 * (1 - t);
+        torsoLean = 0.26 * (1 - t);
+      }
+      return { armAngle, torsoLean, striking };
+    }
+
+    _drawProfessionTool(ctx, p, bobY, frame, jersey, skin, anim) {
+      const tool = p.team.punchTool;
+      const { armAngle, striking } = anim;
 
       ctx.save();
-      ctx.translate(7, -18 - bobY);
-      ctx.rotate(swing);
+      // Pivot right from the shoulder joint so sleeve + arm + fist + weapon move as ONE natural limb!
+      ctx.translate(2, -19 - bobY);
+      ctx.rotate(armAngle);
+
+      // Articulated sleeve + forearm + gripping fist
+      this._pill(ctx, -1, -2.4, 10.5, 4.8, 2.2, skin, '#0f172a', 1.2);
+      this._pill(ctx, -1, -2.4, 5.5, 4.8, 2, jersey, '#0f172a', 1.1);
+      // Gripping fist at the handle
+      ctx.fillStyle = p.team.profession === 'electrician' ? '#facc15' : skin;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(9.2, 0, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
       if (tool === 'axe') {
-        // Oversized Firefighter Red & Silver Axe + Fiery Slash Arc!
-        this._pill(ctx, 0, -2.5, 19, 4, 1.5, '#92400e', '#0f172a', 1.2);
-        this._pill(ctx, 13, -10, 9, 14, 2.5, '#dc2626', '#0f172a', 1.4);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(19, -9, 3.5, 12);
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
-        ctx.lineWidth = 3.2;
-        ctx.beginPath(); ctx.arc(6, 0, 21, -1.2, 0.8); ctx.stroke();
-      } else if (tool === 'defib') {
-        // Glowing Blue Defibrillator Paddles + Double Electric Arc!
-        this._pill(ctx, 3, -9, 9, 5.5, 2, '#f8fafc', '#0284c7', 1.4);
-        this._pill(ctx, 3, 2, 9, 5.5, 2, '#f8fafc', '#0284c7', 1.4);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(10, -8, 3, 4);
-        ctx.fillRect(10, 3, 3, 4);
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 3;
+        // Sculpted Firefighter Axe: curved wooden handle + red head + curved razor silver blade + rear pickaxe spike!
+        this._pill(ctx, 5, -1.8, 17, 3.4, 1.4, '#92400e', '#0f172a', 1.1);
+        // Rear pickaxe spike
+        ctx.fillStyle = '#94a3b8';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(13, -6); ctx.lineTo(22, -2 + (frame % 4)); ctx.lineTo(13, 5);
+        ctx.moveTo(18, -2);
+        ctx.lineTo(15, -9);
+        ctx.lineTo(20, -4);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 1.6;
+        // Red axe body + curved crescent silver blade facing the chop!
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(17, -2);
+        ctx.lineTo(23, -2);
+        ctx.quadraticCurveTo(25, 6, 20, 11);
+        ctx.quadraticCurveTo(15, 8, 16, 1);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
+        // Gleaming curved razor edge
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(22.5, 1);
+        ctx.quadraticCurveTo(24.2, 6.5, 19.8, 10.2);
+        ctx.stroke();
+        // Dramatic curved slash smear ONLY during the strike phase!
+        if (striking) {
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.arc(4, 0, 22, -1.35, 0.35); ctx.stroke();
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+          ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(4, 0, 19, -1.2, 0.25); ctx.stroke();
+        }
+      } else if (tool === 'defib') {
+        this._pill(ctx, 8, -7, 8, 5, 1.8, '#f8fafc', '#0284c7', 1.3);
+        this._pill(ctx, 8, 2, 8, 5, 1.8, '#f8fafc', '#0284c7', 1.3);
+        if (striking) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(16, -4); ctx.lineTo(25, 0 + (frame % 4)); ctx.lineTo(16, 4); ctx.stroke();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
       } else if (tool === 'hammer') {
-        // Giant Construction Sledgehammer + Heavy Shock Arc!
-        this._pill(ctx, 0, -2.2, 18, 4, 1.5, '#92400e', '#0f172a', 1.2);
-        this._pill(ctx, 13, -11, 11, 18, 2.8, '#475569', '#0f172a', 1.5);
+        this._pill(ctx, 5, -1.8, 17, 3.6, 1.4, '#92400e', '#0f172a', 1.1);
+        this._pill(ctx, 16, -8.5, 9, 17, 2.5, '#475569', '#0f172a', 1.4);
         ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(15, -9.5, 7, 4);
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(8, 0, 22, -1.0, 0.7); ctx.stroke();
+        ctx.fillRect(18, -7, 5, 4);
+        if (striking) {
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(4, 0, 22, -1.25, 0.3); ctx.stroke();
+        }
       } else if (tool === 'pan') {
-        // Giant Cast-Iron Frying Pan + Golden CLANG Glint!
-        this._pill(ctx, 0, -2, 11, 3.5, 1.4, '#1e293b', '#0f172a', 1.2);
+        this._pill(ctx, 6, -1.6, 9, 3, 1.2, '#1e293b', '#0f172a', 1.1);
         ctx.fillStyle = '#0f172a';
-        ctx.beginPath(); ctx.arc(17, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(19, 0, 8.8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#475569';
-        ctx.beginPath(); ctx.arc(17, 0, 6.8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#facc15';
-        ctx.beginPath(); ctx.arc(24, -6, 3, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.9)';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.arc(10, 0, 20, -1.1, 0.8); ctx.stroke();
+        ctx.beginPath(); ctx.arc(19, 0, 6.2, 0, Math.PI * 2); ctx.fill();
+        if (striking) {
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.9)';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath(); ctx.arc(6, 0, 21, -1.2, 0.35); ctx.stroke();
+        }
       } else if (tool === 'baton') {
-        // Police Tactical Baton + Flashing Red/Blue Siren Arc!
-        this._pill(ctx, 0, -2.5, 22, 4.6, 2, '#0f172a', '#475569', 1.3);
+        this._pill(ctx, 6, -2, 20, 4.2, 1.8, '#0f172a', '#475569', 1.2);
         ctx.fillStyle = '#60a5fa';
-        ctx.fillRect(15, -3, 5, 5.5);
-        ctx.strokeStyle = (frame >> 1) % 2 === 0 ? 'rgba(59,130,246,0.9)' : 'rgba(239,68,68,0.9)';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(6, 0, 20, -1.1, 0.7); ctx.stroke();
+        ctx.fillRect(17, -2.2, 5, 4.4);
+        if (striking) {
+          ctx.strokeStyle = (frame >> 1) % 2 === 0 ? 'rgba(59,130,246,0.9)' : 'rgba(239,68,68,0.9)';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.arc(5, 0, 21, -1.2, 0.3); ctx.stroke();
+        }
       } else if (tool === 'wrench') {
-        // Giant Steel Monkey Wrench + Crackling High-Voltage Sparks!
-        this._pill(ctx, 0, -2.5, 17, 4.5, 1.5, '#cbd5e1', '#0f172a', 1.3);
+        this._pill(ctx, 6, -2, 15, 4, 1.4, '#cbd5e1', '#0f172a', 1.2);
         ctx.fillStyle = '#e2e8f0';
         ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.arc(19, 0, 7, 0.45, Math.PI * 2 - 0.45); ctx.lineTo(19, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(22, -5); ctx.lineTo(27, 0); ctx.lineTo(22, 6); ctx.stroke();
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(21, 0, 6.5, 0.45, Math.PI * 2 - 0.45); ctx.lineTo(21, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        if (striking) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.arc(6, 0, 22, -1.15, 0.35); ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -895,6 +959,10 @@
 
       // Dynamic pose rotations
       const isSlideTackle = p.state === 'tackle';
+      const isPunching = p.state === 'punch' || p.state === 'air_punch';
+      const isAirKick = p.state === 'air_kick';
+      const swingAnim = isPunching ? this._getSwingAnim(p) : null;
+
       if (p.state === 'bicycle') {
         ctx.rotate(p.facing * (-1.9 - Math.sin(p.stateTimer * 0.25) * 0.4));
       } else if (p.stunTimer > 0) {
@@ -902,6 +970,12 @@
       } else if (isSlideTackle) {
         ctx.translate(0, 5);
         ctx.rotate(p.facing * -0.58);
+      } else if (isAirKick) {
+        // Classic Kunio-kun Flying Jump Kick: reclined back mid-air!
+        ctx.rotate(p.facing * -0.46);
+      } else if (isPunching) {
+        // Torso leans back on wind-up and lunges forward on strike!
+        ctx.rotate(p.facing * swingAnim.torsoLean);
       } else if (p.state === 'dive') {
         ctx.rotate(p.facing * 1.15);
       } else if (p.state === 'run') {
@@ -926,34 +1000,42 @@
       const jersey = p.role === 'gk' ? p.team.gkColor : p.team.jersey;
 
       // Back arm (rounded sleeve + forearm)
-      if (isSlideTackle) {
-        this._pill(ctx, -13, -15, 7, 3.8, 1.8, p.team.skin, '#0f172a', 1.2);
+      if (isSlideTackle || isAirKick) {
+        this._pill(ctx, -13, -16, 7.5, 3.8, 1.8, profStyle.skin, '#0f172a', 1.2);
       } else {
         const bArmX = -9 - Math.round(stride * 3.5);
-        this._pill(ctx, bArmX, -20 - bobY, 4.2, 8.5, 2, p.team.skin, '#0f172a', 1.2);
+        this._pill(ctx, bArmX, -20 - bobY, 4.2, 8.5, 2, profStyle.skin, '#0f172a', 1.2);
         this._pill(ctx, bArmX, -20 - bobY, 4.2, 4.5, 1.8, jersey, '#0f172a', 1.1);
       }
 
       // Articulated Rounded Legs + Socks + Curved Boots/Cleats
-      if (isSlideTackle) {
+      if (isSlideTackle || isAirKick) {
         // Bent trailing leg tucked under
-        this._pill(ctx, -5, -7.5, 8, 4.2, 2, p.team.skin, '#0f172a', 1.2);
-        // Fully extended front sliding leg with studs forward!
-        this._pill(ctx, 2, -9.5, 14, 4.6, 2, p.team.skin, '#0f172a', 1.3);
+        this._pill(ctx, -5, -7.5, 8, 4.2, 2, profStyle.skin, '#0f172a', 1.2);
+        // Fully extended front leg with studs forward!
+        this._pill(ctx, 2, -9.5, 14.5, 4.6, 2, profStyle.skin, '#0f172a', 1.3);
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(8, -8.5, 5, 2.8);
-        this._pill(ctx, 13, -10.5, 6.5, 6, 2.2, '#0f172a', '#0f172a', 1);
+        this._pill(ctx, 13.5, -10.5, 6.5, 6, 2.2, '#0f172a', '#0f172a', 1);
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(19, -9.5, 2, 1.4);
-        ctx.fillRect(19, -6.5, 2, 1.4);
+        ctx.fillRect(19.5, -9.5, 2, 1.4);
+        ctx.fillRect(19.5, -6.5, 2, 1.4);
+        // Flying jump kick impact shock cone in front of boot!
+        if (isAirKick) {
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(17, -7.5, 8.5, -0.9, 0.9); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(20, -7.5, 11.5, -0.7, 0.7); ctx.stroke();
+        }
       } else {
         const drawLeg = (lx, lift) => {
-          this._pill(ctx, lx - 1, -8.5 - lift, 4.6, 7.5, 2, p.team.skin, '#0f172a', 1.2);
+          this._pill(ctx, lx - 1, -8.5 - lift, 4.6, 7.5, 2, profStyle.skin, '#0f172a', 1.2);
           ctx.fillStyle = '#f8fafc';
           ctx.fillRect(lx - 0.3, -5.2 - lift, 3.2, 3.2);
           ctx.fillStyle = jersey;
           ctx.fillRect(lx - 0.3, -5.2 - lift, 3.2, 1.2);
-          // Rounded athletic cleat
           this._pill(ctx, lx - 1.2, -2.6 - lift, 6.8, 3.4, 1.6, '#0f172a', '#0f172a', 1);
           ctx.fillStyle = '#f8fafc';
           ctx.fillRect(lx + 1, -1.6 - lift, 3, 1.1);
@@ -969,10 +1051,9 @@
       // Profession Torso Uniform!
       this._drawProfessionTorso(ctx, p, bobY, jersey);
 
-      // Front Arm + Profession Tool on Punch / Slide Tackle
-      if (p.state === 'punch') {
-        this._pill(ctx, 4, -20.5 - bobY, 7.5, 4.4, 2, p.team.skin, '#0f172a', 1.2);
-        this._drawProfessionTool(ctx, p, bobY, frame);
+      // Front Arm + Profession Tool on Ground/Air Punch or Slide Tackle
+      if (isPunching) {
+        this._drawProfessionTool(ctx, p, bobY, frame, jersey, profStyle.skin, swingAnim);
       } else if (isSlideTackle) {
         const eff = p.team.tackleEffect;
         if (eff === 'foam') {
