@@ -701,10 +701,19 @@
       } else if (p.state === 'dive') {
         ctx.rotate(p.facing * 1.15);
       } else if (p.state === 'run') {
-        ctx.rotate(p.facing * 0.09);
+        ctx.rotate(p.facing * (p.sprinting ? 0.19 : 0.09));
       }
 
       ctx.scale(p.facing, 1);
+
+      // Trailing sprint speed lines!
+      if (p.sprinting && p.state === 'run') {
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+        const off = (frame % 4) * 2;
+        ctx.fillRect(-18 - off, -26, 8, 2);
+        ctx.fillRect(-21 - off, -18, 10, 2);
+        ctx.fillRect(-16 - off, -10, 7, 2);
+      }
 
       const isMoving = p.state === 'run';
       const stride = isMoving ? Math.sin(p.animTimer * 1.15) : 0;

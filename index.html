@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEKKETSU GOAL 3 — Prototipo HTML5</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEKKETSU GOAL 3 — Edición Profesiones</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -77,6 +77,18 @@
       overflow: hidden;
       position: relative;
       box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stage-wrap:fullscreen,
+    .stage-wrap:-webkit-full-screen {
+      max-width: none;
+      width: 100vw;
+      height: 100vh;
+      border: none;
+      border-radius: 0;
+      background: #000000;
     }
     canvas {
       display: block;
@@ -86,6 +98,176 @@
       image-rendering: pixelated;
       image-rendering: crisp-edges;
     }
+    .stage-wrap:fullscreen canvas,
+    .stage-wrap:-webkit-full-screen canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* ==================== TRANSLUCENT OVERLAY GAMEPAD ==================== */
+    .overlay-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(10px, 2.2vw, 24px);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      z-index: 20;
+    }
+    .overlay-controls.visible {
+      display: flex;
+    }
+    .overlay-top-bar {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .ov-mini-btn {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
+      color: rgba(255, 255, 255, 0.85);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      backdrop-filter: blur(4px);
+      touch-action: none;
+    }
+    .ov-mini-btn:active {
+      background: rgba(250, 204, 21, 0.6);
+      color: #0f172a;
+    }
+    .overlay-bottom-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      width: 100%;
+      transition: opacity 0.2s ease;
+    }
+    .overlay-controls.controls-hidden .overlay-bottom-row {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Classic Translucent Cross D-Pad */
+    .dpad-ring {
+      pointer-events: auto;
+      position: relative;
+      width: clamp(128px, 22vw, 176px);
+      height: clamp(128px, 22vw, 176px);
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.24);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 8px;
+      gap: 3px;
+      backdrop-filter: blur(2px);
+    }
+    .dpad-btn {
+      pointer-events: auto;
+      background: rgba(30, 41, 59, 0.52);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      color: rgba(255, 255, 255, 0.85);
+      border-radius: 8px;
+      font-size: clamp(0.95rem, 2.2vw, 1.3rem);
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      touch-action: none;
+      transition: background 0.06s, transform 0.06s;
+    }
+    .dpad-btn.pressed,
+    .dpad-btn:active {
+      background: rgba(250, 204, 21, 0.72);
+      color: #0f172a;
+      border-color: #fef08a;
+      transform: scale(0.94);
+    }
+    .dpad-center {
+      background: rgba(15, 23, 42, 0.38);
+      border-radius: 50%;
+      margin: 6px;
+    }
+
+    /* Classic Translucent Arcade Action Buttons */
+    .action-cluster {
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    .action-row-top {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .action-row-main {
+      display: flex;
+      gap: clamp(10px, 2vw, 16px);
+      align-items: flex-end;
+    }
+    .arc-btn {
+      pointer-events: auto;
+      border-radius: 50%;
+      width: clamp(56px, 11vw, 76px);
+      height: clamp(56px, 11vw, 76px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: clamp(0.62rem, 1.3vw, 0.76rem);
+      line-height: 1.15;
+      text-align: center;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      color: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(2px);
+      touch-action: none;
+      padding: 4px;
+      transition: transform 0.06s, opacity 0.06s, background 0.06s;
+    }
+    .arc-btn span.key-tag {
+      font-size: clamp(0.95rem, 2vw, 1.25rem);
+      display: block;
+    }
+    .arc-btn.btn-shoot {
+      width: clamp(64px, 12.5vw, 84px);
+      height: clamp(64px, 12.5vw, 84px);
+      background: rgba(220, 38, 38, 0.5);
+    }
+    .arc-btn.btn-pass {
+      background: rgba(2, 132, 199, 0.5);
+    }
+    .arc-btn.btn-jump {
+      background: rgba(22, 163, 74, 0.5);
+      margin-bottom: 18px;
+    }
+    .arc-btn.btn-switch {
+      width: auto;
+      height: auto;
+      border-radius: 999px;
+      padding: 6px 14px;
+      background: rgba(202, 138, 4, 0.48);
+      font-size: 0.72rem;
+    }
+    .arc-btn.pressed,
+    .arc-btn:active {
+      transform: scale(0.92);
+      filter: brightness(1.35);
+      border-color: #ffffff;
+    }
+
     .panel {
       width: 100%;
       max-width: 960px;
@@ -136,70 +318,68 @@
       font-size: 0.72rem;
       color: #38bdf8;
     }
-    .touch-pad {
-      display: none;
-      width: 100%;
-      max-width: 960px;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px;
-      gap: 12px;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    .touch-pad.visible { display: flex; }
-    .dpad {
-      display: grid;
-      grid-template-columns: repeat(3, 44px);
-      grid-template-rows: repeat(3, 44px);
-      gap: 4px;
-    }
-    .dpad button, .ab-btns button {
-      font-weight: 800;
-      touch-action: none;
-    }
-    .ab-btns {
-      display: flex;
-      gap: 8px;
-    }
-    .ab-btns button {
-      width: 66px;
-      height: 54px;
-      border-radius: 12px;
-    }
-    @media (max-width: 720px) {
-      .touch-pad { display: flex; }
-    }
   </style>
 </head>
 <body>
   <div class="header">
     <div>
-      <div class="title">⚽ NEKKETSU GOAL 3</div>
-      <div class="subtitle">Prototipo HTML5 8-bit · Sin árbitro · Supertiros · Rayos y Tornados</div>
+      <div class="title">⚽ NEKKETSU GOAL 3 — PROFESIONES</div>
+      <div class="subtitle">Prototipo HTML5 · Herramientas · Supertiros · Sangre · Rayos y Tornados</div>
     </div>
     <div class="toolbar">
       <button id="btnBgm">🎵 Música: OFF</button>
       <button id="btnMute">🔊 SFX: ON</button>
-      <button id="btnTouch">📱 Controles Táctiles</button>
+      <button id="btnTouch">🎮 Controles en Pantalla</button>
       <button id="btnFull">⛶ Pantalla Completa</button>
     </div>
   </div>
 
   <div class="stage-wrap" id="stageWrap">
     <canvas id="gameCanvas"></canvas>
-  </div>
 
-  <div class="touch-pad" id="touchPad">
-    <div class="dpad">
-      <div></div><button data-touch="up">▲</button><div></div>
-      <button data-touch="left">◀</button><div></div><button data-touch="right">▶</button>
-      <div></div><button data-touch="down">▼</button><div></div>
-    </div>
-    <div class="ab-btns">
-      <button data-touch="pass" style="background:#0284c7;">PASE<br>BARRIDA</button>
-      <button data-touch="jump" style="background:#16a34a;">SALTO<br>CHILENA</button>
-      <button data-touch="shoot" style="background:#dc2626;">TIRO<br>PIÑA</button>
+    <!-- Translucent Arcade Controls Overlay (auto-shown in Fullscreen or via toggle) -->
+    <div class="overlay-controls" id="overlayControls">
+      <div class="overlay-top-bar">
+        <button class="ov-mini-btn" id="ovTogglePad" title="Mostrar/Ocultar controles">👁 Controles</button>
+        <button class="ov-mini-btn" id="ovPause">⏸ Pausa</button>
+        <button class="ov-mini-btn" id="ovExitFull" style="display:none;">✕ Salir</button>
+      </div>
+
+      <div class="overlay-bottom-row">
+        <!-- Classic Cross D-Pad -->
+        <div class="dpad-ring">
+          <div></div>
+          <button class="dpad-btn" data-touch="up">▲</button>
+          <div></div>
+          <button class="dpad-btn" data-touch="left">◀</button>
+          <div class="dpad-center"></div>
+          <button class="dpad-btn" data-touch="right">▶</button>
+          <div></div>
+          <button class="dpad-btn" data-touch="down">▼</button>
+          <div></div>
+        </div>
+
+        <!-- Classic Round Arcade Buttons -->
+        <div class="action-cluster">
+          <div class="action-row-top">
+            <button class="arc-btn btn-switch" data-touch="switch">🔄 CAMBIAR</button>
+          </div>
+          <div class="action-row-main">
+            <button class="arc-btn btn-pass" data-touch="pass">
+              <span class="key-tag">B</span>
+              PASE<br>BARRIDA
+            </button>
+            <button class="arc-btn btn-jump" data-touch="jump">
+              <span class="key-tag">C</span>
+              SALTO<br>CHILENA
+            </button>
+            <button class="arc-btn btn-shoot" data-touch="shoot">
+              <span class="key-tag">A</span>
+              TIRO<br>GOLPE
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -220,12 +400,12 @@
       </select>
     </div>
     <div class="field">
-      <label for="selTeamA">Equipo 1 (Izquierda)</label>
+      <label for="selTeamA">Profesión 1 (Izquierda)</label>
       <select id="selTeamA"></select>
       <div class="super-hint" id="superAHint"></div>
     </div>
     <div class="field">
-      <label for="selTeamB">Equipo 2 (Derecha)</label>
+      <label for="selTeamB">Profesión 2 (Derecha)</label>
       <select id="selTeamB"></select>
       <div class="super-hint" id="superBHint"></div>
     </div>
@@ -241,20 +421,19 @@
   <div class="controls-grid">
     <div>
       <strong>Controles 1P (vs CPU):</strong><br />
-      Mover: <kbd>Flechas</kbd> o <kbd>WASD</kbd><br />
-      Tiro / Piña sin pelota: <kbd>Z</kbd> o <kbd>F</kbd><br />
-      Pase / Barrida: <kbd>X</kbd> o <kbd>G</kbd><br />
-      Salto / Chilena: <kbd>C</kbd>, <kbd>H</kbd> o <kbd>Espacio</kbd> · Cambiar jugador: <kbd>Shift</kbd> · Pausa: <kbd>P</kbd>
+      Mover: <kbd>Flechas</kbd> o <kbd>WASD</kbd> · <strong>Correr rápido (Sprint):</strong> <kbd>→ →</kbd> o <kbd>← ←</kbd> (doble toque)<br />
+      Tiro / Golpe con herramienta: <kbd>Z</kbd> o <kbd>F</kbd><br />
+      Pase / Barrida: <kbd>X</kbd> o <kbd>G</kbd> · Salto / Chilena: <kbd>C</kbd>, <kbd>H</kbd> o <kbd>Espacio</kbd> · Cambiar: <kbd>Shift</kbd>
     </div>
     <div>
       <strong>Controles 2P Local:</strong><br />
-      <strong>P1:</strong> <kbd>WASD</kbd> + <kbd>F</kbd> (Tiro/Piña) + <kbd>G</kbd> (Pase/Barrida) + <kbd>H</kbd> (Salto)<br />
-      <strong>P2:</strong> <kbd>Flechas</kbd> + <kbd>J</kbd> (Tiro/Piña) + <kbd>K</kbd> (Pase/Barrida) + <kbd>L</kbd> (Salto)
+      <strong>P1:</strong> <kbd>WASD</kbd> (doble toque = Sprint) + <kbd>F</kbd> (Tiro/Golpe) + <kbd>G</kbd> (Pase/Barrida) + <kbd>H</kbd> (Salto)<br />
+      <strong>P2:</strong> <kbd>Flechas</kbd> (doble toque = Sprint) + <kbd>J</kbd> (Tiro/Golpe) + <kbd>K</kbd> (Pase/Barrida) + <kbd>L</kbd> (Salto)
     </div>
     <div>
-      <strong>¿Cómo hacer SUPERTIROS?</strong><br />
-      1) Saltá (<kbd>C</kbd>/<kbd>Espacio</kbd>) y pateá (<kbd>Z</kbd>/<kbd>F</kbd>) en el aire con barra ≥ 45% para <strong>Chilena Supertiro</strong>.<br />
-      2) Al llenar la barra al 100% (pasando o tumbando rivales), tu próximo tiro sale <strong>SUPER</strong> automático.
+      <strong>Supertiros y Pantalla Completa:</strong><br />
+      1) Saltá y pateá en el aire (barra ≥ 45%) o llená la barra al 100% para <strong>SUPERTIRO</strong>.<br />
+      2) Al pulsar <strong>⛶ Pantalla Completa</strong> aparecen los controles táctiles transparentes en pantalla automáticamente.
     </div>
   </div>
 
@@ -274,12 +453,10 @@
     const superAHint = document.getElementById('superAHint');
     const superBHint = document.getElementById('superBHint');
 
-    // Populate teams & stadiums
+    // Populate professions & stadiums
     for (const t of window.TEAMS) {
-      const optA = new Option(`${t.flag} ${t.name}`, t.id);
-      const optB = new Option(`${t.flag} ${t.name}`, t.id);
-      selTeamA.add(optA);
-      selTeamB.add(optB);
+      selTeamA.add(new Option(`${t.flag} ${t.name}`, t.id));
+      selTeamB.add(new Option(`${t.flag} ${t.name}`, t.id));
     }
     selTeamA.value = 'firefighter';
     selTeamB.value = 'builder';
@@ -322,21 +499,70 @@
       btnBgm.classList.toggle('active', on);
     });
 
-    const touchPad = document.getElementById('touchPad');
-    document.getElementById('btnTouch').addEventListener('click', () => {
-      touchPad.classList.toggle('visible');
+    // Translucent Overlay Controls & Fullscreen Sync
+    const stageWrap = document.getElementById('stageWrap');
+    const overlayControls = document.getElementById('overlayControls');
+    const btnTouch = document.getElementById('btnTouch');
+    const ovExitFull = document.getElementById('ovExitFull');
+    const ovTogglePad = document.getElementById('ovTogglePad');
+    const ovPause = document.getElementById('ovPause');
+    let manualOverlay = false;
+
+    function syncOverlayState() {
+      const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      ovExitFull.style.display = isFull ? 'inline-block' : 'none';
+      const showOverlay = isFull || manualOverlay;
+      overlayControls.classList.toggle('visible', showOverlay);
+      if (isFull) overlayControls.classList.remove('controls-hidden');
+      btnTouch.classList.toggle('active', manualOverlay);
+    }
+
+    btnTouch.addEventListener('click', () => {
+      manualOverlay = !manualOverlay;
+      overlayControls.classList.remove('controls-hidden');
+      syncOverlayState();
+    });
+
+    ovTogglePad.addEventListener('click', (e) => {
+      e.stopPropagation();
+      overlayControls.classList.toggle('controls-hidden');
+    });
+
+    ovPause.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (game.running && game.state !== 'gameover') game.paused = !game.paused;
+    });
+
+    ovExitFull.addEventListener('click', (e) => {
+      e.stopPropagation();
+      (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
     });
 
     document.getElementById('btnFull').addEventListener('click', () => {
-      const wrap = document.getElementById('stageWrap');
-      if (!document.fullscreenElement) wrap.requestFullscreen?.().catch(() => {});
-      else document.exitFullscreen?.().catch(() => {});
+      const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFull) {
+        (stageWrap.requestFullscreen || stageWrap.webkitRequestFullscreen)?.call(stageWrap)?.catch?.(() => {});
+      } else {
+        (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+      }
     });
 
+    document.addEventListener('fullscreenchange', syncOverlayState);
+    document.addEventListener('webkitfullscreenchange', syncOverlayState);
+
+    // Multitouch pointer binding for D-Pad and Action Buttons
     document.querySelectorAll('[data-touch]').forEach((btn) => {
       const action = btn.getAttribute('data-touch');
-      const onDown = (e) => { e.preventDefault(); game.setTouchInput(action, true); };
-      const onUp = (e) => { e.preventDefault(); game.setTouchInput(action, false); };
+      const onDown = (e) => {
+        e.preventDefault();
+        btn.classList.add('pressed');
+        game.setTouchInput(action, true);
+      };
+      const onUp = (e) => {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+        game.setTouchInput(action, false);
+      };
       btn.addEventListener('pointerdown', onDown);
       btn.addEventListener('pointerup', onUp);
       btn.addEventListener('pointerleave', onUp);

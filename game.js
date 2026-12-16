@@ -75,8 +75,23 @@
       // Penalty shootout state
       this.pen = null;
 
+      this.lastDirTap = { 0: { dir: null, time: 0 }, 1: { dir: null, time: 0 } };
+      this.sprintActive = { 0: false, 1: false };
+
       this._bindEvents();
       this._raf = requestAnimationFrame((t) => this._loop(t));
+    }
+
+    _registerDirTap(slot, dir) {
+      const now = performance.now();
+      const prev = this.lastDirTap[slot];
+      if (prev.dir === dir && now - prev.time < 320) {
+        if (!this.sprintActive[slot]) {
+          this.sprintActive[slot] = true;
+          this.audio.playTone(320, 0.08, 'triangle', 0.09, 640);
+        }
+      }
+      this.lastDirTap[slot] = { dir, time: now };
     }
 
     _bindEvents() {
@@ -85,7 +100,25 @@
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
           if (this.running) e.preventDefault();
         }
-        if (!this.keys[code]) this.justPressed[code] = true;
+        if (!this.keys[code]) {
+          this.justPressed[code] = true;
+          // Double-tap directional sprint detection!
+          if (this.mode === '1p') {
+            if (code === 'ArrowLeft' || code === 'KeyA') this._registerDirTap(0, 'left');
+            else if (code === 'ArrowRight' || code === 'KeyD') this._registerDirTap(0, 'right');
+            else if (code === 'ArrowUp' || code === 'KeyW') this._registerDirTap(0, 'up');
+            else if (code === 'ArrowDown' || code === 'KeyS') this._registerDirTap(0, 'down');
+          } else if (this.mode === '2p') {
+            if (code === 'KeyA') this._registerDirTap(0, 'left');
+            else if (code === 'KeyD') this._registerDirTap(0, 'right');
+            else if (code === 'KeyW') this._registerDirTap(0, 'up');
+            else if (code === 'KeyS') this._registerDirTap(0, 'down');
+            else if (code === 'ArrowLeft') this._registerDirTap(1, 'left');
+            else if (code === 'ArrowRight') this._registerDirTap(1, 'right');
+            else if (code === 'ArrowUp') this._registerDirTap(1, 'up');
+            else if (code === 'ArrowDown') this._registerDirTap(1, 'down');
+          }
+        }
         this.keys[code] = true;
         if (code === 'KeyP' && this.running && this.state !== 'gameover') {
           this.paused = !this.paused;
@@ -98,10 +131,22 @@
     }
 
     setTouchInput(action, active) {
-      if (action === 'left') this.touchState.dx = active ? -1 : (this.touchState.dx === -1 ? 0 : this.touchState.dx);
-      if (action === 'right') this.touchState.dx = active ? 1 : (this.touchState.dx === 1 ? 0 : this.touchState.dx);
-      if (action === 'up') this.touchState.dy = active ? -1 : (this.touchState.dy === -1 ? 0 : this.touchState.dy);
-      if (action === 'down') this.touchState.dy = active ? 1 : (this.touchState.dy === 1 ? 0 : this.touchState.dy);
+      if (action === 'left') {
+        if (active && this.touchState.dx !== -1) this._registerDirTap(0, 'left');
+        this.touchState.dx = active ? -1 : (this.touchState.dx === -1 ? 0 : this.touchState.dx);
+      }
+      if (action === 'right') {
+        if (active && this.touchState.dx !== 1) this._registerDirTap(0, 'right');
+        this.touchState.dx = active ? 1 : (this.touchState.dx === 1 ? 0 : this.touchState.dx);
+      }
+      if (action === 'up') {
+        if (active && this.touchState.dy !== -1) this._registerDirTap(0, 'up');
+        this.touchState.dy = active ? -1 : (this.touchState.dy === -1 ? 0 : this.touchState.dy);
+      }
+      if (action === 'down') {
+        if (active && this.touchState.dy !== 1) this._registerDirTap(0, 'down');
+        this.touchState.dy = active ? 1 : (this.touchState.dy === 1 ? 0 : this.touchState.dy);
+      }
       if (action === 'shoot') {
         if (active && !this.touchState.shoot) this.justPressed['_TOUCH_SHOOT'] = true;
         this.touchState.shoot = active;
@@ -113,6 +158,9 @@
       if (action === 'jump') {
         if (active && !this.touchState.jump) this.justPressed['_TOUCH_JUMP'] = true;
         this.touchState.jump = active;
+      }
+      if (action === 'switch') {
+        if (active) this.justPressed['_TOUCH_SWITCH'] = true;
       }
     }
 
@@ -286,7 +334,7 @@
       let switchBtn = false;
 
       if (playerSlot === 0) {
-        if (this.mode === '1p') {
+        if (this.mode === '1p' || this.mode === 'penalties') {
           if (this.keys['ArrowLeft'] || this.keys['KeyA']) dx -= 1;
           if (this.keys['ArrowRight'] || this.keys['KeyD']) dx += 1;
           if (this.keys['ArrowUp'] || this.keys['KeyW']) dy -= 1;
@@ -294,7 +342,7 @@
           shoot = !!(this.justPressed['KeyZ'] || this.justPressed['KeyF'] || this.justPressed['_TOUCH_SHOOT']);
           pass = !!(this.justPressed['KeyX'] || this.justPressed['KeyG'] || this.justPressed['_TOUCH_PASS']);
           jump = !!(this.justPressed['KeyC'] || this.justPressed['KeyH'] || this.justPressed['Space'] || this.justPressed['_TOUCH_JUMP']);
-          switchBtn = !!(this.justPressed['ShiftLeft'] || this.justPressed['KeyV']);
+          switchBtn = !!(this.justPressed['ShiftLeft'] || this.justPressed['KeyV'] || this.justPressed['_TOUCH_SWITCH']);
           if (this.touchState.dx !== 0) dx = this.touchState.dx;
           if (this.touchState.dy !== 0) dy = this.touchState.dy;
         } else {
@@ -588,14 +636,29 @@
     }
 
     _controlPlayer(p, input) {
-      const baseSpeed = 2.55 * p.team.stats.speed * (this.ball.owner === p ? 0.92 : 1.0);
+      const isMovingInput = Math.abs(input.dx) > 0.05 || Math.abs(input.dy) > 0.05;
+      if (!isMovingInput) {
+        this.sprintActive[p.teamIdx] = false;
+        p.sprinting = false;
+      } else {
+        p.sprinting = !!this.sprintActive[p.teamIdx];
+      }
+
+      const sprintMult = p.sprinting ? 1.48 : 1.0;
+      const baseSpeed = 2.55 * p.team.stats.speed * sprintMult * (this.ball.owner === p ? 0.92 : 1.0);
       p.vx = input.dx * baseSpeed;
       p.vy = input.dy * baseSpeed * 0.78;
       if (input.dx > 0.1) p.facing = 1;
       else if (input.dx < -0.1) p.facing = -1;
 
       if (p.z === 0) {
-        p.state = (Math.abs(p.vx) > 0.1 || Math.abs(p.vy) > 0.1) ? 'run' : 'idle';
+        p.state = isMovingInput ? 'run' : 'idle';
+        if (p.sprinting && isMovingInput) {
+          p.animTimer += 0.14; // Faster legs during sprint!
+          if (this.frame % 4 === 0) {
+            this._spawnParticles(p.x - p.facing * 6, p.y, 1, 'rgba(241, 245, 249, 0.85)', 2, 1.3);
+          }
+        }
       }
 
       // Jump
