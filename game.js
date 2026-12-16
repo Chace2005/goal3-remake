@@ -1,16 +1,16 @@
 // NEKKETSU GOAL 3 - HTML5 2.5D Retro Soccer Engine
 (() => {
-  const W = 512;
-  const H = 288;
-  const PITCH_W = 1120;
-  const PITCH_LEFT = 46;
-  const PITCH_RIGHT = PITCH_W - 46;
-  const PITCH_TOP = 114;
-  const PITCH_BOTTOM = 266;
-  const GOAL_TOP = 156;
-  const GOAL_BOTTOM = 224;
-  const GOAL_HEIGHT = 44;
-  const GOAL_DEPTH = 30;
+  const W = 640;
+  const H = 360;
+  const PITCH_W = 1520;
+  const PITCH_LEFT = 56;
+  const PITCH_RIGHT = PITCH_W - 56;
+  const PITCH_TOP = 118;
+  const PITCH_BOTTOM = 338;
+  const GOAL_TOP = 184;
+  const GOAL_BOTTOM = 272;
+  const GOAL_HEIGHT = 50;
+  const GOAL_DEPTH = 38;
   const GRAVITY = 0.34;
   const MATCH_SECONDS = 120; // 2-minute arcade match
 
@@ -234,15 +234,15 @@
 
       if (this.stadium.hazard === 'lightning') {
         this.puddles = [
-          { x: 310, y: 155, rx: 36, ry: 14, telegraph: 0 },
-          { x: 560, y: 220, rx: 42, ry: 16, telegraph: 0 },
-          { x: 810, y: 162, rx: 36, ry: 14, telegraph: 0 },
-          { x: 560, y: 142, rx: 32, ry: 13, telegraph: 0 }
+          { x: 380, y: 185, rx: 46, ry: 18, telegraph: 0 },
+          { x: 760, y: 278, rx: 52, ry: 20, telegraph: 0 },
+          { x: 1140, y: 192, rx: 46, ry: 18, telegraph: 0 },
+          { x: 760, y: 168, rx: 40, ry: 16, telegraph: 0 }
         ];
       } else if (this.stadium.hazard === 'tornado') {
         this.tornadoes = [
-          { x: 420, y: 175, vx: 0.75, vy: 0.35, phase: 0 },
-          { x: 740, y: 215, vx: -0.65, vy: -0.4, phase: 2.1 }
+          { x: 520, y: 205, vx: 0.9, vy: 0.45, phase: 0 },
+          { x: 1000, y: 268, vx: -0.8, vy: -0.48, phase: 2.1 }
         ];
       }
     }
@@ -282,15 +282,15 @@
 
       this.players = [
         // Team A (Left -> attacks Right)
-        this._createPlayer(0, 'gk', 3, PITCH_LEFT + 22, midY),
-        this._createPlayer(0, 'df', 2, midX - 240, midY - 32),
-        this._createPlayer(0, 'mf', 1, midX - 115, midY + 42),
-        this._createPlayer(0, 'st', 0, midX - (kickoffTeam === 0 ? 18 : 65), midY),
+        this._createPlayer(0, 'gk', 3, PITCH_LEFT + 28, midY),
+        this._createPlayer(0, 'df', 2, midX - 340, midY - 52),
+        this._createPlayer(0, 'mf', 1, midX - 165, midY + 62),
+        this._createPlayer(0, 'st', 0, midX - (kickoffTeam === 0 ? 22 : 85), midY),
         // Team B (Right -> attacks Left)
-        this._createPlayer(1, 'gk', 3, PITCH_RIGHT - 22, midY),
-        this._createPlayer(1, 'df', 2, midX + 240, midY + 32),
-        this._createPlayer(1, 'mf', 1, midX + 115, midY - 42),
-        this._createPlayer(1, 'st', 0, midX + (kickoffTeam === 1 ? 18 : 65), midY)
+        this._createPlayer(1, 'gk', 3, PITCH_RIGHT - 28, midY),
+        this._createPlayer(1, 'df', 2, midX + 340, midY + 52),
+        this._createPlayer(1, 'mf', 1, midX + 165, midY - 62),
+        this._createPlayer(1, 'st', 0, midX + (kickoffTeam === 1 ? 22 : 85), midY)
       ];
 
       this.players[3].controlled = true;
