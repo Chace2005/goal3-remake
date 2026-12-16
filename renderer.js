@@ -821,7 +821,7 @@
 
       ctx.save();
       ctx.translate(x, y - z);
-      ctx.scale(0.94, 0.94);
+      ctx.scale(0.84, 0.84);
 
       // Electric shock skeleton flash!
       if (p.shockTimer > 0 && (frame >> 1) % 2 === 0) {
@@ -1102,6 +1102,15 @@
           ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#ef4444';
           ctx.fillRect(Math.round(sx), Math.round(sy), 3, 3);
         }
+      } else if (p.stamina < 25) {
+        // Animated sweat drop when tired!
+        const dropY = y - z - 28 + ((frame >> 2) % 6);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(x - p.facing * 9, dropY, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(x - p.facing * 9 - 1, dropY - 1, 1, 1);
       }
     }
 

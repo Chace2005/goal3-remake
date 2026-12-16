@@ -2,15 +2,15 @@
 (() => {
   const W = 720;
   const H = 405;
-  const PITCH_W = 1880;
-  const PITCH_LEFT = 58;
-  const PITCH_RIGHT = PITCH_W - 58;
-  const PITCH_TOP = 96;
-  const PITCH_BOTTOM = 388;
-  const GOAL_TOP = 194;
-  const GOAL_BOTTOM = 290;
-  const GOAL_HEIGHT = 54;
-  const GOAL_DEPTH = 40;
+  const PITCH_W = 1180;
+  const PITCH_LEFT = 54;
+  const PITCH_RIGHT = PITCH_W - 54;
+  const PITCH_TOP = 92;
+  const PITCH_BOTTOM = 392;
+  const GOAL_TOP = 198;
+  const GOAL_BOTTOM = 286;
+  const GOAL_HEIGHT = 50;
+  const GOAL_DEPTH = 36;
   const GRAVITY = 0.34;
   const MATCH_SECONDS = 120; // 2-minute arcade match
 
@@ -260,17 +260,15 @@
 
       if (this.stadium.hazard === 'lightning') {
         this.puddles = [
-          { x: 400, y: 175, rx: 52, ry: 22, electrified: 0 },
-          { x: 780, y: 318, rx: 58, ry: 24, electrified: 0 },
-          { x: 960, y: 158, rx: 48, ry: 20, electrified: 0 },
-          { x: 1180, y: 295, rx: 54, ry: 22, electrified: 0 },
-          { x: 1480, y: 188, rx: 52, ry: 22, electrified: 0 }
+          { x: 310, y: 178, rx: 48, ry: 20, electrified: 0 },
+          { x: 590, y: 318, rx: 52, ry: 22, electrified: 0 },
+          { x: 590, y: 158, rx: 44, ry: 18, electrified: 0 },
+          { x: 870, y: 245, rx: 48, ry: 20, electrified: 0 }
         ];
       } else if (this.stadium.hazard === 'tornado') {
         this.tornadoes = [
-          { x: 520, y: 185, vx: 0.95, vy: 0.55, phase: 0 },
-          { x: 940, y: 310, vx: -0.85, vy: -0.55, phase: 2.1 },
-          { x: 1380, y: 195, vx: 0.78, vy: 0.58, phase: 4.0 }
+          { x: 400, y: 195, vx: 0.85, vy: 0.52, phase: 0 },
+          { x: 780, y: 305, vx: -0.8, vy: -0.52, phase: 2.1 }
         ];
       }
     }
@@ -298,6 +296,7 @@
         shockTimer: 0,
         invulnTimer: 0,
         damageLevel: 0,
+        stamina: 100,
         animTimer: Math.random() * 10,
         controlled: false,
         aiCooldown: 0
@@ -310,15 +309,15 @@
 
       this.players = [
         // Team A (Left -> attacks Right)
-        this._createPlayer(0, 'gk', 3, PITCH_LEFT + 32, midY),
-        this._createPlayer(0, 'df', 2, midX - 420, midY - 78),
-        this._createPlayer(0, 'mf', 1, midX - 200, midY + 86),
-        this._createPlayer(0, 'st', 0, midX - (kickoffTeam === 0 ? 24 : 95), midY),
+        this._createPlayer(0, 'gk', 3, PITCH_LEFT + 28, midY),
+        this._createPlayer(0, 'df', 2, midX - 270, midY - 76),
+        this._createPlayer(0, 'mf', 1, midX - 135, midY + 84),
+        this._createPlayer(0, 'st', 0, midX - (kickoffTeam === 0 ? 22 : 78), midY),
         // Team B (Right -> attacks Left)
-        this._createPlayer(1, 'gk', 3, PITCH_RIGHT - 32, midY),
-        this._createPlayer(1, 'df', 2, midX + 420, midY + 78),
-        this._createPlayer(1, 'mf', 1, midX + 200, midY - 86),
-        this._createPlayer(1, 'st', 0, midX + (kickoffTeam === 1 ? 24 : 95), midY)
+        this._createPlayer(1, 'gk', 3, PITCH_RIGHT - 28, midY),
+        this._createPlayer(1, 'df', 2, midX + 270, midY + 76),
+        this._createPlayer(1, 'mf', 1, midX + 135, midY - 84),
+        this._createPlayer(1, 'st', 0, midX + (kickoffTeam === 1 ? 22 : 78), midY)
       ];
 
       this.players[3].controlled = true;
@@ -692,12 +691,22 @@
 
     _controlPlayer(p, input) {
       const isMoving = Math.abs(input.dx) > 0.05 || Math.abs(input.dy) > 0.05;
-      p.sprinting = !!(input.turbo && isMoving);
+      const canSprint = p.stamina > 8;
+      p.sprinting = !!(input.turbo && isMoving && canSprint);
 
-      const sprintMult = p.sprinting ? 1.64 : 1.0;
+      if (p.sprinting) {
+        p.stamina = Math.max(0, p.stamina - 0.58);
+      } else if (isMoving) {
+        p.stamina = Math.min(100, p.stamina + 0.28);
+      } else {
+        p.stamina = Math.min(100, p.stamina + 0.55);
+      }
+
+      const tiredMult = p.stamina < 12 ? 0.86 : 1.0;
+      const sprintMult = p.sprinting ? 1.62 : tiredMult;
       const baseSpeed = 2.65 * p.team.stats.speed * sprintMult * (this.ball.owner === p ? 0.94 : 1.0);
       p.vx = input.dx * baseSpeed;
-      p.vy = input.dy * baseSpeed * 0.8;
+      p.vy = input.dy * baseSpeed * 0.85;
       if (input.dx > 0.1) p.facing = 1;
       else if (input.dx < -0.1) p.facing = -1;
 
@@ -2144,40 +2153,173 @@
 
     _renderHUD(ctx) {
       // Top retro scoreboard bar
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.fillRect(0, 0, W, 34);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(0, 0, W, 38);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(0, 33, W, 2);
+      ctx.fillRect(0, 37, W, 2);
 
-      // Team A
+      // Helper: pick featured player for each team (ball owner if on that team, else controlled/closest)
+      const pickFeatured = (tIdx) => {
+        if (this.ball && this.ball.owner && this.ball.owner.teamIdx === tIdx) return this.ball.owner;
+        const ctrl = this.players.find((p) => p.teamIdx === tIdx && p.controlled);
+        if (ctrl) return ctrl;
+        const mates = this.players.filter((p) => p.teamIdx === tIdx && p.role !== 'gk');
+        if (!mates.length || !this.ball) return null;
+        mates.sort((a, b) => Math.hypot(a.x - this.ball.x, a.y - this.ball.y) - Math.hypot(b.x - this.ball.x, b.y - this.ball.y));
+        return mates[0];
+      };
+
+      const featA = pickFeatured(0);
+      const featB = pickFeatured(1);
+      const hasBallA = !!(featA && this.ball && this.ball.owner === featA);
+      const hasBallB = !!(featB && this.ball && this.ball.owner === featB);
+
+      // --- TEAM A (LEFT) ---
       ctx.fillStyle = this.teamA.jersey;
-      ctx.fillRect(8, 6, 10, 10);
-      this._drawPixelText(ctx, this.teamA.short, 38, 15, '#ffffff', 10);
+      ctx.fillRect(8, 5, 10, 10);
+      this._drawPixelText(ctx, this.teamA.short, 38, 14, '#ffffff', 10);
 
       // Super Bar A
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(8, 20, 110, 8);
+      ctx.fillRect(8, 21, 94, 10);
       ctx.fillStyle = this.superA >= 100 ? ((this.frame >> 2) % 2 === 0 ? '#facc15' : '#ff5a00') : '#38bdf8';
-      ctx.fillRect(9, 21, Math.round(108 * (this.superA / 100)), 6);
-      this._drawPixelText(ctx, this.superA >= 100 ? 'SUPER LISTO!' : 'SUPER', 63, 27, '#0f172a', 7);
+      ctx.fillRect(9, 22, Math.round(92 * (this.superA / 100)), 8);
+      this._drawPixelText(ctx, this.superA >= 100 ? 'SUPER LISTO!' : 'SUPER', 55, 29, '#0f172a', 7);
 
-      // Score & Clock
+      // Active / Ball-Carrier Card A (Name + Stamina/Cansancio)
+      if (featA) {
+        const cx = 112;
+        ctx.fillStyle = hasBallA ? 'rgba(250, 204, 21, 0.16)' : 'rgba(30, 41, 59, 0.72)';
+        ctx.fillRect(cx, 4, 152, 30);
+        ctx.strokeStyle = hasBallA ? '#facc15' : '#475569';
+        ctx.lineWidth = hasBallA ? 1.5 : 1;
+        ctx.strokeRect(cx, 4, 152, 30);
+
+        const tag = hasBallA ? `⚽ ${featA.name}` : featA.name;
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = hasBallA ? '#fef08a' : '#e2e8f0';
+        ctx.fillText(tag, cx + 6, 15);
+
+        const stPct = Math.max(0, Math.min(100, featA.stamina || 0));
+        ctx.textAlign = 'right';
+        ctx.fillStyle = stPct < 25 ? '#f87171' : '#94a3b8';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText(stPct < 20 ? 'CANSADO' : `ENERGÍA ${Math.round(stPct)}%`, cx + 146, 15);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(cx + 6, 20, 140, 8);
+        ctx.fillStyle = stPct > 55 ? '#22c55e' : stPct > 25 ? '#facc15' : '#ef4444';
+        ctx.fillRect(cx + 7, 21, Math.round(138 * (stPct / 100)), 6);
+      }
+
+      // --- CENTER SCORE & CLOCK ---
       const mins = Math.floor(this.timeLeft / 60);
       const secs = String(this.timeLeft % 60).padStart(2, '0');
-      this._drawPixelText(ctx, `${this.scoreA}  -  ${this.scoreB}`, W / 2, 14, '#facc15', 14);
-      this._drawPixelText(ctx, `${mins}:${secs}`, W / 2, 28, '#cbd5e1', 9);
+      this._drawPixelText(ctx, `${this.scoreA} - ${this.scoreB}`, W / 2, 16, '#facc15', 15);
+      this._drawPixelText(ctx, `${mins}:${secs}`, W / 2, 31, '#cbd5e1', 10);
 
-      // Team B
+      // --- TEAM B (RIGHT) ---
       ctx.fillStyle = this.teamB.jersey;
-      ctx.fillRect(W - 18, 6, 10, 10);
-      this._drawPixelText(ctx, this.teamB.short, W - 38, 15, '#ffffff', 10);
+      ctx.fillRect(W - 18, 5, 10, 10);
+      this._drawPixelText(ctx, this.teamB.short, W - 38, 14, '#ffffff', 10);
 
       // Super Bar B
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(W - 118, 20, 110, 8);
+      ctx.fillRect(W - 102, 21, 94, 10);
       ctx.fillStyle = this.superB >= 100 ? ((this.frame >> 2) % 2 === 0 ? '#facc15' : '#ff5a00') : '#f43f5e';
-      const wB = Math.round(108 * (this.superB / 100));
-      ctx.fillRect(W - 9 - wB, 21, wB, 6);
+      const wB = Math.round(92 * (this.superB / 100));
+      ctx.fillRect(W - 9 - wB, 22, wB, 8);
+      this._drawPixelText(ctx, this.superB >= 100 ? 'SUPER!' : 'SUPER', W - 55, 29, '#0f172a', 7);
+
+      // Active / Ball-Carrier Card B (Name + Stamina/Cansancio)
+      if (featB) {
+        const cx = W - 264;
+        ctx.fillStyle = hasBallB ? 'rgba(250, 204, 21, 0.16)' : 'rgba(30, 41, 59, 0.72)';
+        ctx.fillRect(cx, 4, 152, 30);
+        ctx.strokeStyle = hasBallB ? '#facc15' : '#475569';
+        ctx.lineWidth = hasBallB ? 1.5 : 1;
+        ctx.strokeRect(cx, 4, 152, 30);
+
+        const tag = hasBallB ? `⚽ ${featB.name}` : featB.name;
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = hasBallB ? '#fef08a' : '#e2e8f0';
+        ctx.fillText(tag, cx + 6, 15);
+
+        const stPct = Math.max(0, Math.min(100, featB.stamina || 0));
+        ctx.textAlign = 'right';
+        ctx.fillStyle = stPct < 25 ? '#f87171' : '#94a3b8';
+        ctx.font = 'bold 8px monospace';
+        ctx.fillText(stPct < 20 ? 'CANSADO' : `${Math.round(stPct)}%`, cx + 146, 15);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(cx + 6, 20, 140, 8);
+        ctx.fillStyle = stPct > 55 ? '#22c55e' : stPct > 25 ? '#facc15' : '#ef4444';
+        ctx.fillRect(cx + 7, 21, Math.round(138 * (stPct / 100)), 6);
+      }
+
+      // --- BOTTOM-CENTER LIVE TACTICAL MINIMAP / RADAR ---
+      const rw = 160;
+      const rh = 46;
+      const rx = Math.round(W / 2 - rw / 2);
+      const ry = H - rh - 6;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+      ctx.fillRect(rx - 2, ry - 2, rw + 4, rh + 4);
+      ctx.fillStyle = 'rgba(22, 101, 52, 0.65)';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx, ry, rw, rh);
+      // Halfway line & center circle
+      ctx.beginPath();
+      ctx.moveTo(rx + rw / 2, ry);
+      ctx.lineTo(rx + rw / 2, ry + rh);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(rx + rw / 2, ry + rh / 2, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      // Penalty areas on radar
+      ctx.strokeRect(rx, ry + 11, 16, rh - 22);
+      ctx.strokeRect(rx + rw - 16, ry + 11, 16, rh - 22);
+
+      const mapX = (wx) => rx + ((wx - PITCH_LEFT) / (PITCH_RIGHT - PITCH_LEFT)) * rw;
+      const mapY = (wy) => ry + ((wy - PITCH_TOP) / (PITCH_BOTTOM - PITCH_TOP)) * rh;
+
+      // Tornadoes on radar
+      for (const t of this.tornadoes) {
+        ctx.fillStyle = 'rgba(253, 230, 138, 0.75)';
+        ctx.beginPath(); ctx.arc(mapX(t.x), mapY(t.y), 3, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Players on radar
+      for (const p of this.players) {
+        const px = mapX(p.x);
+        const py = mapY(p.y);
+        ctx.fillStyle = p.teamIdx === 0 ? this.teamA.jersey : this.teamB.jersey;
+        ctx.beginPath();
+        ctx.arc(px, py, p.controlled ? 3.5 : 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = p.controlled ? '#facc15' : '#0f172a';
+        ctx.lineWidth = p.controlled ? 1.4 : 0.8;
+        ctx.stroke();
+      }
+
+      // Ball on radar (pulsing white/gold!)
+      if (this.ball) {
+        const bx = mapX(this.ball.x);
+        const by = mapY(this.ball.y);
+        ctx.fillStyle = this.ball.superType ? '#ff5a00' : ((this.frame >> 3) % 2 === 0 ? '#ffffff' : '#fde047');
+        ctx.beginPath();
+        ctx.arc(bx, by, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     _renderPenalties(ctx) {

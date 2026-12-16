@@ -625,80 +625,107 @@
     });
     syncOverlayState();
 
-    // Smooth 360° Multitouch Virtual Analog Joystick
+    // Bulletproof 360° Multitouch Virtual Analog Joystick (Native Touch + Mouse)
     const joyBase = document.getElementById('joyBase');
     const joyKnob = document.getElementById('joyKnob');
-    let joyPointerId = null;
+    let joyTouchId = null;
+    let joyMouseActive = false;
 
-    function updateJoystickFromEvent(e) {
+    function updateJoystickCoords(clientX, clientY) {
       const rect = joyBase.getBoundingClientRect();
+      if (!rect.width) return;
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
       const maxR = rect.width * 0.38;
-      let dx = e.clientX - cx;
-      let dy = e.clientY - cy;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
       const dist = Math.hypot(dx, dy);
       if (dist > maxR) {
         dx = (dx / dist) * maxR;
         dy = (dy / dist) * maxR;
       }
-      joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      joyKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
       game.setJoystickVector(dx / maxR, dy / maxR);
     }
 
     function resetJoystick() {
-      joyPointerId = null;
+      joyTouchId = null;
+      joyMouseActive = false;
       joyBase.classList.remove('active');
-      joyKnob.style.transform = 'translate(0px, 0px)';
+      joyKnob.style.transform = 'translate3d(0px, 0px, 0)';
       game.setJoystickVector(0, 0);
     }
 
-    joyBase.addEventListener('pointerdown', (e) => {
+    // Native Touch Events (reliable multitouch on Android & iOS)
+    joyBase.addEventListener('touchstart', (e) => {
       e.preventDefault();
-      joyPointerId = e.pointerId;
+      if (joyTouchId !== null) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      joyTouchId = t.identifier;
       joyBase.classList.add('active');
-      try { joyBase.setPointerCapture(e.pointerId); } catch (_) {}
-      updateJoystickFromEvent(e);
-    });
+      updateJoystickCoords(t.clientX, t.clientY);
+    }, { passive: false });
 
-    joyBase.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== joyPointerId) return;
+    window.addEventListener('touchmove', (e) => {
+      if (joyTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === joyTouchId) {
+          e.preventDefault();
+          updateJoystickCoords(t.clientX, t.clientY);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    const onTouchEnd = (e) => {
+      if (joyTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          resetJoystick();
+          break;
+        }
+      }
+    };
+    window.addEventListener('touchend', onTouchEnd);
+    window.addEventListener('touchcancel', onTouchEnd);
+
+    // Mouse Events (for Desktop testing)
+    joyBase.addEventListener('mousedown', (e) => {
       e.preventDefault();
-      updateJoystickFromEvent(e);
+      joyMouseActive = true;
+      joyBase.classList.add('active');
+      updateJoystickCoords(e.clientX, e.clientY);
     });
-
-    joyBase.addEventListener('pointerup', (e) => {
-      if (e.pointerId !== joyPointerId) return;
+    window.addEventListener('mousemove', (e) => {
+      if (!joyMouseActive) return;
       e.preventDefault();
-      resetJoystick();
+      updateJoystickCoords(e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseup', () => {
+      if (joyMouseActive) resetJoystick();
     });
 
-    joyBase.addEventListener('pointercancel', (e) => {
-      if (e.pointerId !== joyPointerId) return;
-      resetJoystick();
-    });
-
-    joyBase.addEventListener('lostpointercapture', () => {
-      if (joyPointerId !== null) resetJoystick();
-    });
-
-    // Multitouch pointer binding for Action Buttons (TURBO, A, B, C, CAMBIAR)
+    // Multitouch binding for Action Buttons (TURBO, A, B, C, CAMBIAR)
     document.querySelectorAll('[data-touch]').forEach((btn) => {
       const action = btn.getAttribute('data-touch');
-      const onDown = (e) => {
+      const press = (e) => {
         e.preventDefault();
         btn.classList.add('pressed');
         game.setTouchInput(action, true);
       };
-      const onUp = (e) => {
+      const release = (e) => {
         e.preventDefault();
         btn.classList.remove('pressed');
         game.setTouchInput(action, false);
       };
-      btn.addEventListener('pointerdown', onDown);
-      btn.addEventListener('pointerup', onUp);
-      btn.addEventListener('pointerleave', onUp);
-      btn.addEventListener('pointercancel', onUp);
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('touchcancel', release, { passive: false });
+      btn.addEventListener('mousedown', press);
+      btn.addEventListener('mouseup', release);
+      btn.addEventListener('mouseleave', release);
     });
   </script>
 </body>
