@@ -300,6 +300,9 @@
         invulnTimer: 0,
         damageLevel: 0,
         stamina: 100,
+        gkStamina: 100,
+        shotCharge: 0,
+        landSquash: 0,
         sprinting: false,
         animTimer: Math.random() * 10,
         controlled: false,
@@ -307,9 +310,18 @@
       };
     }
 
-    _resetPositions(kickoffTeam = 0) {
+    _resetPositions(kickoffTeam = 0, preserveGkStamina = false) {
       const midX = PITCH_W / 2;
       const midY = (PITCH_TOP + PITCH_BOTTOM) / 2;
+
+      let prevGkA = 100;
+      let prevGkB = 100;
+      if (preserveGkStamina && this.players && this.players.length >= 5) {
+        const gkA = this.players.find((pl) => pl.teamIdx === 0 && pl.role === 'gk');
+        const gkB = this.players.find((pl) => pl.teamIdx === 1 && pl.role === 'gk');
+        if (gkA) prevGkA = Math.min(100, (gkA.gkStamina ?? 100) + (kickoffTeam === 0 ? 35 : 15));
+        if (gkB) prevGkB = Math.min(100, (gkB.gkStamina ?? 100) + (kickoffTeam === 1 ? 35 : 15));
+      }
 
       this.players = [
         // Team A (Left -> attacks Right)
@@ -324,6 +336,9 @@
         this._createPlayer(1, 'st', 0, midX + (kickoffTeam === 1 ? 22 : 78), midY)
       ];
 
+      this.players[0].gkStamina = prevGkA;
+      this.players[4].gkStamina = prevGkB;
+
       this.players[3].controlled = true;
       if (this.mode === '2p') this.players[7].controlled = true;
 
@@ -337,6 +352,7 @@
         owner: null,
         lastTouchTeam: kickoffTeam,
         superType: null,
+        powerShot: false,
         superTimer: 0,
         superOwnerTeam: -1,
         curvePhase: 0,
@@ -382,6 +398,7 @@
       let dx = 0;
       let dy = 0;
       let shoot = false;
+      let shootHeld = false;
       let pass = false;
       let jump = false;
       let switchBtn = false;
@@ -394,6 +411,7 @@
           if (this.keys['ArrowUp'] || this.keys['KeyW']) dy -= 1;
           if (this.keys['ArrowDown'] || this.keys['KeyS']) dy += 1;
           shoot = !!(this.justPressed['KeyZ'] || this.justPressed['KeyF'] || this.justPressed['_TOUCH_SHOOT']);
+          shootHeld = !!(this.keys['KeyZ'] || this.keys['KeyF'] || this.touchState.shoot);
           pass = !!(this.justPressed['KeyX'] || this.justPressed['KeyG'] || this.justPressed['_TOUCH_PASS']);
           jump = !!(this.justPressed['KeyC'] || this.justPressed['KeyH'] || this.justPressed['Space'] || this.justPressed['_TOUCH_JUMP']);
           switchBtn = !!(this.justPressed['KeyV'] || this.justPressed['KeyQ'] || this.justPressed['_TOUCH_SWITCH']);
@@ -407,6 +425,7 @@
           if (this.keys['KeyW']) dy -= 1;
           if (this.keys['KeyS']) dy += 1;
           shoot = !!this.justPressed['KeyF'];
+          shootHeld = !!this.keys['KeyF'];
           pass = !!this.justPressed['KeyG'];
           jump = !!(this.justPressed['KeyH'] || this.justPressed['Space']);
           switchBtn = !!this.justPressed['KeyQ'];
@@ -419,6 +438,7 @@
         if (this.keys['ArrowUp']) dy -= 1;
         if (this.keys['ArrowDown']) dy += 1;
         shoot = !!(this.justPressed['KeyJ'] || this.justPressed['Numpad1']);
+        shootHeld = !!(this.keys['KeyJ'] || this.keys['Numpad1']);
         pass = !!(this.justPressed['KeyK'] || this.justPressed['Numpad2']);
         jump = !!(this.justPressed['KeyL'] || this.justPressed['Numpad3']);
         switchBtn = !!(this.justPressed['KeyU'] || this.justPressed['Numpad0']);
@@ -430,7 +450,7 @@
         dx /= mag;
         dy /= mag;
       }
-      return { dx, dy, shoot, pass, jump, switchBtn, turbo };
+      return { dx, dy, shoot, shootHeld, pass, jump, switchBtn, turbo };
     }
 
     _loop(timestamp) {
@@ -488,7 +508,7 @@
         }
         if (this.stateTimer <= 0) {
           const concedingTeam = this.ball.lastGoalTeam === 0 ? 1 : 0;
-          this._resetPositions(concedingTeam);
+          this._resetPositions(concedingTeam, true);
           this.state = 'kickoff';
           this.stateTimer = 50;
         }
@@ -578,6 +598,11 @@
       for (const p of this.players) {
         p.sprinting = false; // Only the currently selected player in _controlPlayer can sprint!
         if (!p.controlled) p.stamina = Math.min(100, (p.stamina || 100) + 0.25);
+        if (p.role === 'gk' && p.stunTimer === 0 && p.shockTimer === 0) {
+          p.gkStamina = Math.min(100, (p.gkStamina ?? 100) + 0.038);
+        }
+        if (this.ball.owner !== p) p.shotCharge = 0;
+        if (p.landSquash > 0) p.landSquash--;
         if (p.invulnTimer > 0) p.invulnTimer--;
         if (p.aiCooldown > 0) p.aiCooldown--;
 
@@ -626,11 +651,11 @@
           if (p.state === 'tackle') {
             p.vx *= 0.92;
             p.vy *= 0.92;
-            if (this.frame % 2 === 0) {
+            if (this.frame % 2 === 0 && p.stateTimer > 4) {
               this._spawnParticles(p.x - p.facing * 5, p.y, 3, p.team.tackleColor || '#86efac', 3, 2.1);
             }
             const tRange = p.team.tackleEffect === 'shield' ? 27 : 22;
-            this._checkCombatHit(p, tRange, 4.9, 50, 'tackle');
+            if (p.stateTimer > 4) this._checkCombatHit(p, tRange, 4.9, 50, 'tackle');
           } else if (p.state === 'punch' || p.state === 'air_punch') {
             if (p.state === 'punch') {
               p.vx *= 0.84;
@@ -680,6 +705,7 @@
           }
         }
 
+        const wasAir = p.z > 0;
         p.x += p.vx * speedMult;
         p.y += p.vy * speedMult;
         p.z += p.vz;
@@ -688,6 +714,11 @@
           p.vz -= GRAVITY;
         } else {
           p.z = 0;
+          if (wasAir) {
+            p.landSquash = 6;
+            const dustColor = this.stadium.id === 'desert' ? '#fde047' : '#d6d3d1';
+            this._spawnParticles(p.x, p.y, 1, dustColor, 3, 1.4);
+          }
           p.vz = 0;
           if (p.state === 'jump' || p.state === 'bicycle') p.state = 'idle';
         }
@@ -750,13 +781,25 @@
       const hasBall = this.ball.owner === p;
       const nearAirBall = !this.ball.owner && Math.hypot(this.ball.x - p.x, this.ball.y - p.y) < 28 && Math.abs(this.ball.z - p.z) < 26;
 
-      // Shoot / Bicycle Super Shot / Ground & Air Profession Tool Strike
-      if (input.shoot) {
-        if (hasBall || (p.z > 6 && nearAirBall)) {
+      // Hold-to-charge Shoot when owning the ball:
+      // Tap (<42%) = Normal Shot | Hold (>=42%) = Strong Shot | Max (>=85%) + Super Ready = Profession Super Shot!
+      if (hasBall) {
+        if (input.shootHeld) {
+          p.shotCharge = Math.min(100, (p.shotCharge || 0) + 2.5);
+        } else if (p.shotCharge > 0) {
+          const charge = p.shotCharge;
+          p.shotCharge = 0;
           const isAir = p.z > 6;
           const meter = p.teamIdx === 0 ? this.superA : this.superB;
-          const canSuper = (isAir && meter >= 45) || meter >= 100;
-          this._shootBall(p, input.dx, input.dy, canSuper, isAir);
+          const isSuper = (charge >= 85 && meter >= 60) || (isAir && charge >= 55 && meter >= 50);
+          const isStrong = !isSuper && charge >= 42;
+          this._shootBall(p, input.dx, input.dy, isSuper, isAir, isStrong);
+        }
+      } else if (input.shoot) {
+        if (p.z > 6 && nearAirBall) {
+          const meter = p.teamIdx === 0 ? this.superA : this.superB;
+          const canSuper = meter >= 60;
+          this._shootBall(p, input.dx, input.dy, canSuper, true, !canSuper);
         } else if (p.z === 0) {
           p.state = 'punch';
           p.stateTimer = 22;
@@ -781,6 +824,7 @@
       // Pass / Profession Slide Tackle / Flying Jump Kick!
       if (input.pass) {
         if (hasBall) {
+          p.shotCharge = 0;
           this._passBall(p, input.dx, input.dy);
         } else if (p.z === 0) {
           p.state = 'tackle';
@@ -812,6 +856,23 @@
         if (target.stunTimer > 0 || target.shockTimer > 0 || target.invulnTimer > 0) continue;
         const dist = Math.hypot(target.x - attacker.x, (target.y - attacker.y) * 1.3);
         if (dist < range && Math.abs(target.z - attacker.z) < zTolerance) {
+          // Goalkeepers CANNOT be knocked down by field players — attackers rebound and get KO'd!
+          if (target.role === 'gk') {
+            const reboundDir = attacker.x < target.x ? -1 : 1;
+            attacker.stateTimer = 0;
+            this._knockOutPlayer(
+              attacker,
+              reboundDir * 3.4,
+              (attacker.y - target.y) * 0.08,
+              3.1,
+              52,
+              { bloodCount: 10, label: '¡ARQUERO INTOCABLE!', color: '#38bdf8', dirX: reboundDir }
+            );
+            this._spawnShockwave(target.x, target.y, target.z + 14, '#38bdf8', 26);
+            this.audio.postHit();
+            return;
+          }
+
           const isPunch = attackKind === 'punch';
           const isAirKick = attackKind === 'air_kick';
           const bloodAmt = isPunch ? (attacker.team.punchBlood || 14) : (isAirKick ? 14 : (attacker.team.tackleBlood || 12));
@@ -900,6 +961,7 @@
         this.ball.vz = 3.2;
         this.ball.pickupCooldown = 14;
       }
+      p.shotCharge = 0;
       p.state = 'stun';
       p.stunTimer = duration;
       p.damageLevel = Math.min(3, (p.damageLevel || 0) + 1);
@@ -935,6 +997,7 @@
       this.ball.owner = null;
       this.ball.pickupCooldown = 12;
       this.ball.superType = null;
+      this.ball.powerShot = false;
       this.ball.lastTouchTeam = p.teamIdx;
 
       if (target) {
@@ -957,25 +1020,26 @@
       this.audio.pass();
     }
 
-    _shootBall(p, dx, dy, isSuper, isAir) {
+    _shootBall(p, dx, dy, isSuper, isAir, isStrong = false) {
       const targetGoalX = p.teamIdx === 0 ? PITCH_RIGHT : PITCH_LEFT;
       const goalMidY = (GOAL_TOP + GOAL_BOTTOM) / 2 + (dy * 26);
 
       const ang = Math.atan2(goalMidY - p.y, targetGoalX - p.x);
-      const power = (isSuper ? 9.8 : (isAir ? 7.9 : 6.9)) * p.team.stats.power;
+      const power = (isSuper ? 9.8 : (isStrong ? 8.4 : (isAir ? 7.7 : 6.7))) * p.team.stats.power;
 
       this.ball.owner = null;
       this.ball.pickupCooldown = 14;
       this.ball.lastTouchTeam = p.teamIdx;
       this.ball.vx = Math.cos(ang) * power;
       this.ball.vy = Math.sin(ang) * power * 0.72;
-      this.ball.vz = isSuper ? 2.4 : (isAir ? 2.2 : 3.1);
+      this.ball.vz = isSuper ? 2.4 : (isStrong ? 2.6 : (isAir ? 2.2 : 3.1));
       p.facing = p.teamIdx === 0 ? 1 : -1;
       p.state = isAir ? 'bicycle' : 'kick';
       p.stateTimer = 16;
 
       if (isSuper) {
         this.ball.superType = p.team.superType;
+        this.ball.powerShot = false;
         this.ball.superTimer = 95;
         this.ball.superOwnerTeam = p.teamIdx;
         this.ball.curvePhase = 0;
@@ -989,8 +1053,17 @@
         this._showBanner(`¡${p.team.superName}!`, p.name, p.team.superColor, 65);
         this._spawnShockwave(this.ball.x, this.ball.y, this.ball.z + 8, p.team.superColor, 36);
         this._spawnParticles(this.ball.x, this.ball.y, this.ball.z + 8, p.team.superColor, 20, 4.4);
+      } else if (isStrong) {
+        this.ball.superType = null;
+        this.ball.powerShot = true;
+        this.audio.kick();
+        this._shake(3, 8);
+        this._spawnHitText(p.x + p.facing * 12, p.y, p.z + 8, '¡TIRO FUERTE!', '#fb923c');
+        this._spawnShockwave(this.ball.x, this.ball.y, this.ball.z + 6, '#fb923c', 24);
+        this._spawnParticles(this.ball.x, this.ball.y, this.ball.z + 6, '#facc15', 12, 3.2);
       } else {
         this.ball.superType = null;
+        this.ball.powerShot = false;
         this.audio.kick();
         this._spawnShockwave(this.ball.x, this.ball.y, this.ball.z + 6, '#ffffff', 18);
         this._spawnParticles(this.ball.x, this.ball.y, this.ball.z + 6, '#ffffff', 7, 2.2);
@@ -1168,6 +1241,7 @@
         b.vy = o.vy;
         b.vz = 0;
         b.superType = null;
+        b.powerShot = false;
         // Spin ball visibly while dribbling!
         const dribbleSpd = Math.hypot(o.vx, o.vy);
         if (dribbleSpd > 0.1) {
@@ -1175,6 +1249,15 @@
           b.spinY = (b.spinY || 0) + o.vy * 0.25;
         }
         return;
+      }
+
+      if (b.powerShot && !b.superType) {
+        if (this.frame % 2 === 0) {
+          this._spawnParticles(b.x, b.y, b.z, '#fb923c', 1, 1.4);
+        }
+        if (Math.hypot(b.vx, b.vy) < 3.6) {
+          b.powerShot = false;
+        }
       }
 
       // Profession Super Shot special trajectories!
@@ -1222,11 +1305,11 @@
       b.x += b.vx;
       b.y += b.vy;
       b.z += b.vz;
-      b.spin += b.vx * 0.28 + (b.superType ? 0.35 : 0);
+      b.spin += b.vx * 0.28 + (b.superType ? 0.35 : (b.powerShot ? 0.22 : 0));
       b.spinY = (b.spinY || 0) + b.vy * 0.25;
 
       if (b.z > 0) {
-        b.vz -= GRAVITY * (b.superType ? 0.45 : 1.0);
+        b.vz -= GRAVITY * (b.superType ? 0.45 : (b.powerShot ? 0.78 : 1.0));
       } else {
         b.z = 0;
         if (Math.abs(b.vz) > 1.2) {
@@ -1261,6 +1344,7 @@
           b.vy = (Math.random() - 0.5) * 4;
           b.vz = 3.2;
           b.superType = null;
+          b.powerShot = false;
           this.audio.postHit();
           this._shake(5, 10);
           this._spawnParticles(b.x, b.y, b.z, '#ffffff', 10, 3);
@@ -1280,11 +1364,13 @@
         b.x = PITCH_LEFT;
         b.vx = Math.abs(b.vx) * 0.7;
         b.superType = null;
+        b.powerShot = false;
       }
       if (b.x > PITCH_RIGHT && (!inGoalY || !underBar)) {
         b.x = PITCH_RIGHT;
         b.vx = -Math.abs(b.vx) * 0.7;
         b.superType = null;
+        b.powerShot = false;
       }
       if (b.y < PITCH_TOP) {
         b.y = PITCH_TOP;
@@ -1295,29 +1381,61 @@
         b.vy = -Math.abs(b.vy) * 0.75;
       }
 
-      // Player-Ball collision / pickup / SUPER SHOT KNOCKBACK!
+      // Player-Ball collision / pickup / GK RESISTANCE & SUPER SHOT KNOCKBACK!
       if (b.pickupCooldown > 0) return;
 
       for (const p of this.players) {
         if (p.stunTimer > 0 || p.shockTimer > 0) continue;
         const dist = Math.hypot(p.x - b.x, (p.y - b.y) * 1.25);
-        const reach = p.role === 'gk' ? 19 : 15;
+        const reach = p.role === 'gk' ? 20 : 15;
         const zReach = p.role === 'gk' ? 28 : 20;
 
         if (dist < reach && Math.abs(b.z - (p.z + 8)) < zReach) {
-          // If it's a hostile SUPER SHOT -> blast the defender/GK flying!
+          const ballSpeed = Math.hypot(b.vx, b.vy);
+
+          // Hostile SUPER SHOT!
           if (b.superType && b.superOwnerTeam !== p.teamIdx) {
-            const gkSaveChance = p.role === 'gk' ? (this.difficulty === 'hard' ? 0.32 : 0.18) : 0;
-            if (Math.random() < gkSaveChance) {
-              b.vx = -b.vx * 0.55;
-              b.vy = (Math.random() - 0.5) * 4;
-              b.vz = 4.2;
-              b.superType = null;
-              b.pickupCooldown = 14;
-              this._knockOutPlayer(p, Math.sign(-b.vx) * -3.5, 0, 2.5, 32, { bloodCount: 10, label: '¡ATAJADÓN!', color: '#38bdf8' });
-              this._showBanner('¡ATAJADÓN!', p.name, '#38bdf8', 50);
-              return;
+            if (p.role === 'gk') {
+              const dmg = 46;
+              if ((p.gkStamina ?? 100) > 30) {
+                p.gkStamina = Math.max(0, (p.gkStamina ?? 100) - dmg);
+                b.vx = -b.vx * 0.52;
+                b.vy = (Math.random() - 0.5) * 4.2;
+                b.vz = 4.0;
+                b.superType = null;
+                b.powerShot = false;
+                b.pickupCooldown = 14;
+                this.audio.postHit();
+                this._shake(6, 12);
+                this._spawnShockwave(p.x, p.y, p.z + 14, '#38bdf8', 30);
+                this._spawnParticles(p.x, p.y, p.z + 14, '#38bdf8', 12, 3.2);
+                this._spawnHitText(p.x, p.y, p.z, '¡ATAJADÓN!', '#38bdf8');
+                this._showBanner('¡ATAJADÓN!', `${p.name} RESISTE`, '#38bdf8', 46);
+                if (p.gkStamina === 0) {
+                  this._knockOutPlayer(p, Math.sign(-b.vx) * -2.8, 0, 2.2, 26, { bloodCount: 8, label: '¡AL LÍMITE!', color: '#f87171' });
+                }
+                return;
+              } else {
+                // GK resistance exhausted -> Super Shot blows right through!
+                p.gkStamina = 0;
+                const dir = Math.sign(b.vx) || 1;
+                const isElectric = b.superType === 'voltage' || b.superType === 'lightning';
+                this._knockOutPlayer(p, dir * 3.8, (Math.random() - 0.5) * 1.4, 3.2, 54, {
+                  bloodCount: 16,
+                  label: '¡ARQUERO VENCIDO!',
+                  color: '#ef4444',
+                  dirX: dir
+                });
+                this._spawnShockwave(p.x, p.y, p.z + 12, isElectric ? '#38bdf8' : '#ef4444', 32);
+                if (isElectric) {
+                  p.shockTimer = 40;
+                  this.audio.lightning();
+                }
+                b.pickupCooldown = 8;
+                return;
+              }
             } else {
+              // Field player hit by hostile Super Shot!
               const dir = Math.sign(b.vx) || 1;
               const isElectric = b.superType === 'voltage' || b.superType === 'lightning';
               const stunLen = b.superType === 'syringe' ? 80 : 58;
@@ -1333,7 +1451,6 @@
                 p.shockTimer = 44;
                 this.audio.lightning();
               }
-              // Jackhammer & Firehose pierce right through!
               if (b.superType !== 'jackhammer' && b.superType !== 'firehose') {
                 b.vx *= 0.85;
               }
@@ -1342,10 +1459,59 @@
             }
           }
 
+          // Goalkeeper blocking hostile Strong Shot or Normal fast shot (wears down gkStamina!)
+          if (p.role === 'gk' && b.lastTouchTeam !== p.teamIdx && (b.powerShot || ballSpeed > 4.2)) {
+            if (b.powerShot) {
+              const dmg = 30;
+              if ((p.gkStamina ?? 100) > 18) {
+                p.gkStamina = Math.max(0, (p.gkStamina ?? 100) - dmg);
+                b.vx = -b.vx * 0.45;
+                b.vy = (Math.random() - 0.5) * 3.5;
+                b.vz = 3.2;
+                b.powerShot = false;
+                b.pickupCooldown = 12;
+                this.audio.kick();
+                this._shake(4, 8);
+                this._spawnShockwave(p.x, p.y, p.z + 12, '#38bdf8', 22);
+                this._spawnHitText(p.x, p.y, p.z, '¡DESPEJE!', '#38bdf8');
+                return;
+              } else {
+                // GK too worn down to stop Strong Shot!
+                p.gkStamina = 0;
+                const dir = Math.sign(b.vx) || 1;
+                this._knockOutPlayer(p, dir * 2.8, (Math.random() - 0.5) * 1.2, 2.4, 42, {
+                  bloodCount: 10,
+                  label: '¡SIN RESISTENCIA!',
+                  color: '#fb923c',
+                  dirX: dir
+                });
+                b.vx *= 0.78;
+                b.powerShot = false;
+                b.pickupCooldown = 10;
+                return;
+              }
+            } else {
+              // Fast normal shot wears down GK stamina by 16
+              p.gkStamina = Math.max(0, (p.gkStamina ?? 100) - 16);
+              if (p.gkStamina === 0) {
+                // Completely exhausted GK fumbles the shot!
+                b.vx = -b.vx * 0.36;
+                b.vy = (Math.random() - 0.5) * 3.2;
+                b.vz = 2.4;
+                b.pickupCooldown = 12;
+                this.audio.kick();
+                this._spawnHitText(p.x, p.y, p.z, '¡REBOTE!', '#f87171');
+                return;
+              }
+              this._spawnHitText(p.x, p.y, p.z, '¡ATAJADA!', '#38bdf8');
+            }
+          }
+
           // Normal pickup
           b.owner = p;
           b.lastTouchTeam = p.teamIdx;
           b.superType = null;
+          b.powerShot = false;
           if (p.role === 'gk') p.aiCooldown = 28;
           return;
         }

@@ -937,7 +937,25 @@
 
       ctx.save();
       ctx.translate(x, y - z);
-      ctx.scale(0.84 * profStyle.sx, 0.84 * profStyle.sy);
+
+      // Subtle landing squash & airborne vertical stretch for natural weight!
+      let stretchX = 1.0;
+      let stretchY = 1.0;
+      const isNaturalJump = p.z > 0 && p.state === 'jump';
+      if (p.landSquash > 0 && p.z === 0) {
+        const sq = p.landSquash / 6;
+        stretchX = 1 + sq * 0.11;
+        stretchY = 1 - sq * 0.09;
+      } else if (isNaturalJump) {
+        if (p.vz > 0.8) {
+          stretchX = 0.95;
+          stretchY = 1.07;
+        } else if (p.vz < -0.8) {
+          stretchX = 0.97;
+          stretchY = 1.04;
+        }
+      }
+      ctx.scale(0.84 * profStyle.sx * stretchX, 0.84 * profStyle.sy * stretchY);
 
       // Electric shock skeleton flash!
       if (p.shockTimer > 0 && (frame >> 1) % 2 === 0) {
@@ -963,19 +981,38 @@
       const isAirKick = p.state === 'air_kick';
       const swingAnim = isPunching ? this._getSwingAnim(p) : null;
 
+      // 3-phase smooth slide tackle curve (drop -> low slide -> stand-up recovery)
+      let slideFactor = 0;
+      if (isSlideTackle) {
+        const tProg = Math.max(0, Math.min(1, (20 - (p.stateTimer || 0)) / 20));
+        if (tProg < 0.22) {
+          const t = tProg / 0.22;
+          slideFactor = 1 - Math.pow(1 - t, 2);
+        } else if (tProg < 0.72) {
+          slideFactor = 1;
+        } else {
+          const t = (tProg - 0.72) / 0.28;
+          slideFactor = Math.max(0, 1 - t * t);
+        }
+      }
+
       if (p.state === 'bicycle') {
         ctx.rotate(p.facing * (-1.9 - Math.sin(p.stateTimer * 0.25) * 0.4));
       } else if (p.stunTimer > 0) {
         ctx.rotate(p.facing * -1.45);
       } else if (isSlideTackle) {
-        ctx.translate(0, 5);
-        ctx.rotate(p.facing * -0.58);
+        ctx.translate(0, 5.2 * slideFactor);
+        ctx.rotate(p.facing * (-0.62 * slideFactor));
       } else if (isAirKick) {
         // Classic Kunio-kun Flying Jump Kick: reclined back mid-air!
         ctx.rotate(p.facing * -0.46);
       } else if (isPunching) {
         // Torso leans back on wind-up and lunges forward on strike!
         ctx.rotate(p.facing * swingAnim.torsoLean);
+      } else if (isNaturalJump) {
+        // Athletic jump pitch: forward impulse on rise, level at apex, slight lean back on descent
+        const jumpTilt = p.vz > 0.8 ? 0.1 : (p.vz < -0.8 ? -0.07 : 0.02);
+        ctx.rotate(p.facing * jumpTilt);
       } else if (p.state === 'dive') {
         ctx.rotate(p.facing * 1.15);
       } else if (p.state === 'run') {
@@ -1001,7 +1038,13 @@
 
       // Back arm (rounded sleeve + forearm)
       if (isSlideTackle || isAirKick) {
-        this._pill(ctx, -13, -16, 7.5, 3.8, 1.8, profStyle.skin, '#0f172a', 1.2);
+        const sExt = isAirKick ? 1 : slideFactor;
+        this._pill(ctx, -9 - 4 * sExt, -18 + 2 * sExt, 5 + 2.5 * sExt, 4, 1.8, profStyle.skin, '#0f172a', 1.2);
+      } else if (isNaturalJump) {
+        // Arms lift on ascent & balance out on descent
+        const armLift = p.vz > 0.8 ? -5 : (p.vz < -0.8 ? -2 : -3.5);
+        this._pill(ctx, -10.5, -20 + armLift, 4.4, 8, 2, profStyle.skin, '#0f172a', 1.2);
+        this._pill(ctx, -10.5, -20 + armLift, 4.4, 4.2, 1.8, jersey, '#0f172a', 1.1);
       } else {
         const bArmX = -9 - Math.round(stride * 3.5);
         this._pill(ctx, bArmX, -20 - bobY, 4.2, 8.5, 2, profStyle.skin, '#0f172a', 1.2);
@@ -1009,17 +1052,19 @@
       }
 
       // Articulated Rounded Legs + Socks + Curved Boots/Cleats
-      if (isSlideTackle || isAirKick) {
+      if (isAirKick || (isSlideTackle && slideFactor > 0.28)) {
+        const sf = isAirKick ? 1 : slideFactor;
         // Bent trailing leg tucked under
-        this._pill(ctx, -5, -7.5, 8, 4.2, 2, profStyle.skin, '#0f172a', 1.2);
-        // Fully extended front leg with studs forward!
-        this._pill(ctx, 2, -9.5, 14.5, 4.6, 2, profStyle.skin, '#0f172a', 1.3);
+        this._pill(ctx, -5, -7.5, 8 * sf + 4 * (1 - sf), 4.2, 2, profStyle.skin, '#0f172a', 1.2);
+        // Smoothly extending front leg with studs forward!
+        const extLen = 8 + 6.5 * sf;
+        this._pill(ctx, 2, -9.5, extLen, 4.6, 2, profStyle.skin, '#0f172a', 1.3);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(8, -8.5, 5, 2.8);
-        this._pill(ctx, 13.5, -10.5, 6.5, 6, 2.2, '#0f172a', '#0f172a', 1);
+        ctx.fillRect(2 + extLen * 0.45, -8.5, 4.5, 2.8);
+        this._pill(ctx, 2 + extLen - 3, -10.5, 6.5, 6, 2.2, '#0f172a', '#0f172a', 1);
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(19.5, -9.5, 2, 1.4);
-        ctx.fillRect(19.5, -6.5, 2, 1.4);
+        ctx.fillRect(2 + extLen + 3, -9.5, 2, 1.4);
+        ctx.fillRect(2 + extLen + 3, -6.5, 2, 1.4);
         // Flying jump kick impact shock cone in front of boot!
         if (isAirKick) {
           ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
@@ -1028,6 +1073,29 @@
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
           ctx.lineWidth = 1.6;
           ctx.beginPath(); ctx.arc(20, -7.5, 11.5, -0.7, 0.7); ctx.stroke();
+        }
+      } else if (isNaturalJump) {
+        // Multi-phase athletic jump legs: rising knee-drive -> apex tuck -> descending landing reach
+        const drawJumpLeg = (lx, lift, len) => {
+          this._pill(ctx, lx - 1, -8.5 - lift, 4.6, len, 2, profStyle.skin, '#0f172a', 1.2);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(lx - 0.3, -8.5 - lift + len * 0.42, 3.2, 3);
+          this._pill(ctx, lx - 1.2, -8.5 - lift + len - 1.8, 6.8, 3.4, 1.6, '#0f172a', '#0f172a', 1);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(lx + 1, -8.5 - lift + len - 0.8, 3, 1.1);
+        };
+        if (p.vz > 0.8) {
+          // Rising: front knee driven up high, back leg trailing down
+          drawJumpLeg(-5.5, -1, 8.2);
+          drawJumpLeg(3.5, 4.2, 6.0);
+        } else if (p.vz < -0.8) {
+          // Descending: legs reaching downward for landing!
+          drawJumpLeg(-3.5, -1.5, 8.5);
+          drawJumpLeg(2.0, -0.8, 8.2);
+        } else {
+          // Apex hang-time: compact tucked legs!
+          drawJumpLeg(-4.0, 2.2, 6.4);
+          drawJumpLeg(2.5, 3.2, 6.2);
         }
       } else {
         const drawLeg = (lx, lift) => {
@@ -1054,7 +1122,7 @@
       // Front Arm + Profession Tool on Ground/Air Punch or Slide Tackle
       if (isPunching) {
         this._drawProfessionTool(ctx, p, bobY, frame, jersey, profStyle.skin, swingAnim);
-      } else if (isSlideTackle) {
+      } else if (isSlideTackle && slideFactor > 0.3) {
         const eff = p.team.tackleEffect;
         if (eff === 'foam') {
           this._pill(ctx, 6, -17, 9, 4, 1.5, '#475569', '#0f172a', 1.1);
@@ -1090,6 +1158,11 @@
       } else if (p.state === 'celebrate') {
         this._pill(ctx, -10, -28 - bobY, 4, 9, 2, profStyle.skin, '#0f172a', 1.2);
         this._pill(ctx, 6, -28 - bobY, 4, 9, 2, profStyle.skin, '#0f172a', 1.2);
+      } else if (isNaturalJump) {
+        const fArmLift = p.vz > 0.8 ? -6 : (p.vz < -0.8 ? -2 : -4);
+        const handColor = p.team.profession === 'electrician' ? '#facc15' : (p.role === 'gk' ? '#facc15' : profStyle.skin);
+        this._pill(ctx, 5.5, -20 + fArmLift, 4.4, 8.2, 2, handColor, '#0f172a', 1.2);
+        this._pill(ctx, 5.5, -20 + fArmLift, 4.4, 4.2, 1.8, jersey, '#0f172a', 1.1);
       } else {
         const armSwing = Math.round(stride * 3.5);
         const handColor = p.team.profession === 'electrician' ? '#facc15' : (p.role === 'gk' ? '#facc15' : profStyle.skin);
@@ -1255,6 +1328,62 @@
 
       ctx.restore();
 
+      // Goalkeeper Resistance Bar above GK!
+      if (p.role === 'gk') {
+        const gkPct = Math.max(0, Math.min(1, (p.gkStamina ?? 100) / 100));
+        const bw = 28;
+        const bh = 5;
+        const bx = x - bw / 2;
+        const by = y - z - 44;
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+        ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        const lowPulse = gkPct <= 0.25 && ((frame >> 2) % 2 === 0);
+        ctx.fillStyle = gkPct > 0.55 ? '#38bdf8' : (gkPct > 0.25 ? '#facc15' : (lowPulse ? '#ffffff' : '#ef4444'));
+        ctx.fillRect(bx, by, Math.round(bw * gkPct), bh);
+        // Tiny shield icon pip on left
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(bx - 4, by, 3, 4);
+      }
+
+      // Hold-to-Charge Shot Force Bar above Ball Carrier!
+      if (p.shotCharge > 0) {
+        const cPct = Math.max(0, Math.min(1, p.shotCharge / 100));
+        const meter = p.teamIdx === 0 ? game.superA : game.superB;
+        const superReady = meter >= 60;
+        const bw = 34;
+        const bh = 6;
+        const bx = x - bw / 2;
+        const by = y - z - (p.controlled ? 55 : 44);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
+        ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+
+        let barCol = '#e2e8f0';
+        if (p.shotCharge >= 85 && superReady) {
+          barCol = ((frame >> 1) % 2 === 0) ? '#facc15' : '#ef4444';
+        } else if (p.shotCharge >= 42) {
+          barCol = '#fb923c';
+        }
+        ctx.fillStyle = barCol;
+        ctx.fillRect(bx, by, Math.round(bw * cPct), bh);
+
+        // Threshold ticks at 42% (Strong) and 85% (Super)
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(bx + Math.round(bw * 0.42), by, 1, bh);
+        ctx.fillRect(bx + Math.round(bw * 0.85), by, 1, bh);
+
+        if (p.shotCharge >= 85 && superReady) {
+          ctx.font = 'bold 7px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#facc15';
+          ctx.fillText('¡SÚPER!', x, by - 3);
+        } else if (p.shotCharge >= 42) {
+          ctx.font = 'bold 6px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fb923c';
+          ctx.fillText('FUERTE', x, by - 3);
+        }
+      }
+
       // Spinning stun stars above head
       if (p.stunTimer > 0) {
         for (let i = 0; i < 3; i++) {
@@ -1400,7 +1529,13 @@
       } else {
         // Visibly Spinning 3D Soccer Ball (clipped rotating pentagon & seams!)
         const speed = Math.hypot(b.vx, b.vy);
-        if (speed > 4.2) {
+        if (b.powerShot) {
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.42)';
+          ctx.beginPath(); ctx.arc(x - b.vx * 0.85, by - b.vy * 0.55, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = (frame >> 1) % 2 === 0 ? 'rgba(250, 204, 21, 0.92)' : 'rgba(249, 115, 22, 0.92)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(x, by, 9.2, 0, Math.PI * 2); ctx.stroke();
+        } else if (speed > 4.2) {
           ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
           ctx.beginPath(); ctx.arc(x - b.vx * 0.7, by - b.vy * 0.45, 9, 0, Math.PI * 2); ctx.fill();
         }
