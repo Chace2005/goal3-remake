@@ -56,6 +56,7 @@
       this.players = [];
       this.ball = null;
       this.particles = [];
+      this.projectiles = [];
       this.shockwaves = [];
       this.bloodDecals = [];
       this.scorchMarks = [];
@@ -222,6 +223,7 @@
       this.superB = 50;
       this.timeLeft = MATCH_SECONDS;
       this.particles = [];
+      this.projectiles = [];
       this.shockwaves = [];
       this.bloodDecals = [];
       this.scorchMarks = [];
@@ -295,6 +297,8 @@
         facing: teamIdx === 0 ? 1 : -1,
         state: 'idle',
         stateTimer: 0,
+        airStyle: null,
+        airAttackCount: 0,
         stunTimer: 0,
         shockTimer: 0,
         invulnTimer: 0,
@@ -311,6 +315,7 @@
     }
 
     _resetPositions(kickoffTeam = 0, preserveGkStamina = false) {
+      this.projectiles = [];
       const midX = PITCH_W / 2;
       const midY = (PITCH_TOP + PITCH_BOTTOM) / 2;
 
@@ -536,6 +541,7 @@
       this._assignControlledPlayers();
       this._updatePlayers();
       this._updateBall();
+      this._updateProjectiles();
       this._updateHazards();
       this._updateParticles();
       this._updateCamera();
@@ -645,7 +651,7 @@
           continue;
         }
 
-        // Action timers (kick, punch, air_punch, tackle, air_kick, bicycle)
+        // Action timers (kick, punch, air_punch, tackle, air_kick, bicycle, gk_rush, gk_punch, dive)
         if (p.stateTimer > 0) {
           p.stateTimer--;
           if (p.state === 'tackle') {
@@ -663,22 +669,72 @@
             } else {
               p.vx *= 0.95;
               p.vy *= 0.92;
+              if (p.airStyle === 'air_thunder' && this.frame % 2 === 0) {
+                this._spawnParticles(p.x + (Math.random() - 0.5) * 18, p.y, p.z + 12, '#38bdf8', 2, 2.2);
+              } else if (p.airStyle === 'hose_whip' && this.frame % 2 === 0) {
+                this._spawnParticles(p.x + p.facing * 18, p.y, p.z + 10, '#38bdf8', 2, 2.5);
+              }
             }
             // Active hit window matches the visual strike phase (after anticipation wind-up!)
-            if (p.stateTimer <= 16 && p.stateTimer >= 5) {
-              this._checkCombatHit(p, 26, (p.team.punchKnock || 5.6) * (p.state === 'air_punch' ? 1.12 : 1), 60, 'punch', p.state === 'air_punch' ? 36 : 24);
+            if (p.stateTimer <= 17 && p.stateTimer >= 4) {
+              const isSpinOrArea = p.airStyle === 'axe_spin' || p.airStyle === 'air_thunder' || p.airStyle === 'hammer_spin' || p.airStyle === 'pan_smash';
+              const hitRange = p.airStyle === 'hose_whip' ? 38 : (isSpinOrArea ? 32 : 26);
+              this._checkCombatHit(p, hitRange, (p.team.punchKnock || 5.6) * (p.state === 'air_punch' ? 1.15 : 1), 62, 'punch', p.state === 'air_punch' ? 38 : 24);
             }
           } else if (p.state === 'air_kick') {
             p.vx *= 0.96;
             p.vy *= 0.92;
             if (this.frame % 2 === 0) {
-              this._spawnParticles(p.x - p.facing * 8, p.y, p.z + 6, '#e0f2fe', 2, 1.8);
+              const trailCol = p.airStyle === 'knee_dive' ? '#fb923c' : (p.airStyle === 'spin_kick' ? '#facc15' : '#e0f2fe');
+              this._spawnParticles(p.x - p.facing * 8, p.y, p.z + 6, trailCol, 2, 1.9);
             }
             if (p.stateTimer > 3) {
-              this._checkCombatHit(p, 26, 5.2, 54, 'air_kick', 36);
+              const kRange = p.airStyle === 'spin_kick' ? 31 : 27;
+              this._checkCombatHit(p, kRange, p.airStyle === 'knee_dive' ? 5.8 : 5.2, 56, 'air_kick', 36);
+            }
+          } else if (p.state === 'gk_rush') {
+            p.vx *= 0.94;
+            p.vy *= 0.92;
+            if (this.frame % 2 === 0) {
+              this._spawnParticles(p.x - p.facing * 8, p.y, 6, '#38bdf8', 3, 2.2);
+            }
+            if (p.stateTimer > 4) {
+              this._checkCombatHit(p, 29, 6.2, 58, 'tackle', 28);
+            }
+          } else if (p.state === 'gk_punch') {
+            p.vx *= 0.95;
+            p.vy *= 0.92;
+            if (this.frame % 2 === 0) {
+              this._spawnParticles(p.x + p.facing * 10, p.y, p.z + 14, '#facc15', 2, 2.0);
+            }
+            if (p.stateTimer > 4) {
+              this._checkCombatHit(p, 32, 6.4, 62, 'punch', 38);
+              // Also punch-clear loose ball far away from danger!
+              if (!this.ball.owner && Math.hypot(this.ball.x - p.x, this.ball.y - p.y) < 34 && Math.abs(this.ball.z - (p.z + 12)) < 32) {
+                const clearDir = p.teamIdx === 0 ? 1 : -1;
+                this.ball.vx = clearDir * 7.8;
+                this.ball.vy = (Math.random() - 0.5) * 3.8;
+                this.ball.vz = 4.6;
+                this.ball.superType = null;
+                this.ball.powerShot = false;
+                this.ball.lastTouchTeam = p.teamIdx;
+                this.ball.pickupCooldown = 14;
+                this.audio.kick();
+                this._spawnShockwave(this.ball.x, this.ball.y, this.ball.z + 6, '#facc15', 24);
+                this._spawnHitText(p.x, p.y, p.z + 10, '¡PUÑO DESPEJE!', '#facc15');
+              }
+            }
+          } else if (p.state === 'dive') {
+            p.vx *= 0.93;
+            p.vy *= 0.93;
+            if (this.frame % 3 === 0) {
+              this._spawnParticles(p.x, p.y, 4, '#e0f2fe', 2, 1.5);
             }
           }
-          if (p.stateTimer === 0 && p.z === 0) p.state = 'idle';
+          if (p.stateTimer === 0 && p.z === 0) {
+            p.state = 'idle';
+            p.airStyle = null;
+          }
         } else {
           // Movement & actions
           if (p.controlled) {
@@ -718,9 +774,18 @@
             p.landSquash = 6;
             const dustColor = this.stadium.id === 'desert' ? '#fde047' : '#d6d3d1';
             this._spawnParticles(p.x, p.y, 1, dustColor, 3, 1.4);
+            // Heavy dive landing shockwave for Knee Dive or Builder Hammer Slam!
+            if (p.airStyle === 'knee_dive' || p.airStyle === 'hammer_spin') {
+              this._spawnShockwave(p.x, p.y, 4, p.airStyle === 'knee_dive' ? '#fb923c' : '#facc15', 26);
+              this._shake(4, 9);
+              this._checkCombatHit(p, 30, 5.4, 52, p.airStyle === 'knee_dive' ? 'air_kick' : 'punch', 24);
+            }
           }
           p.vz = 0;
-          if (p.state === 'jump' || p.state === 'bicycle') p.state = 'idle';
+          if (p.state === 'jump' || p.state === 'bicycle' || p.state === 'air_kick' || p.state === 'air_punch') {
+            p.state = 'idle';
+            p.airStyle = null;
+          }
         }
 
         if (Math.abs(p.vx) > 0.2 || Math.abs(p.vy) > 0.2) {
@@ -734,8 +799,8 @@
     }
 
     _clampPlayer(p) {
-      const minX = p.role === 'gk' ? (p.teamIdx === 0 ? PITCH_LEFT + 6 : PITCH_RIGHT - 105) : PITCH_LEFT + 4;
-      const maxX = p.role === 'gk' ? (p.teamIdx === 0 ? PITCH_LEFT + 105 : PITCH_RIGHT - 6) : PITCH_RIGHT - 4;
+      const minX = p.role === 'gk' ? (p.teamIdx === 0 ? PITCH_LEFT + 6 : PITCH_RIGHT - 135) : PITCH_LEFT + 4;
+      const maxX = p.role === 'gk' ? (p.teamIdx === 0 ? PITCH_LEFT + 135 : PITCH_RIGHT - 6) : PITCH_RIGHT - 4;
       p.x = Math.max(minX, Math.min(maxX, p.x));
       p.y = Math.max(PITCH_TOP + 6, Math.min(PITCH_BOTTOM - 4, p.y));
     }
@@ -773,8 +838,9 @@
 
       // Jump
       if (input.jump && p.z === 0) {
-        p.vz = 5.4;
+        p.vz = 5.5;
         p.state = 'jump';
+        p.airStyle = null;
         this.audio.jump();
       }
 
@@ -802,6 +868,7 @@
           this._shootBall(p, input.dx, input.dy, canSuper, true, !canSuper);
         } else if (p.z === 0) {
           p.state = 'punch';
+          p.airStyle = null;
           p.stateTimer = 22;
           p.vx = p.facing * 3.1;
           p.vy = input.dy * 1.3;
@@ -809,39 +876,138 @@
           this._spawnHitText(p.x + p.facing * 12, p.y, p.z + 6, p.team.punchName || '¡GOLPE!', p.team.punchColor || '#facc15');
           this._spawnParticles(p.x + p.facing * 16, p.y, 16, p.team.punchColor || '#facc15', 5, 2.2);
         } else {
-          // JUMPING AXE / TOOL STRIKE!
+          // UNIQUE PROFESSION AIR SPECIAL ATTACKS!
+          const prof = p.team.profession;
+          const dirX = input.dx !== 0 ? Math.sign(input.dx) : p.facing;
+          p.facing = dirX;
           p.state = 'air_punch';
-          p.stateTimer = 22;
-          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 3.8;
-          p.vy = input.dy * 1.6;
-          p.vz = Math.min(p.vz, 1.4);
-          this.audio.punch();
-          this._spawnHitText(p.x + p.facing * 12, p.y, p.z + 10, `${p.team.punchName || '¡GOLPE!'} AÉREO`, p.team.punchColor || '#facc15');
-          this._spawnParticles(p.x + p.facing * 14, p.y, p.z + 16, p.team.punchColor || '#facc15', 6, 2.5);
+          p.stateTimer = 24;
+          p.airAttackCount = (p.airAttackCount || 0) + 1;
+
+          if (prof === 'firefighter') {
+            if (p.airAttackCount % 2 === 1) {
+              // Spinning Axe Cyclone!
+              p.airStyle = 'axe_spin';
+              p.vx = dirX * 4.0;
+              p.vy = input.dy * 1.6;
+              p.vz = Math.max(p.vz, 1.4);
+              this.audio.punch();
+              this._spawnHitText(p.x, p.y, p.z + 12, '¡GIRO CON HACHA!', '#ef4444');
+              this._spawnParticles(p.x, p.y, p.z + 16, '#fef08a', 8, 2.8);
+            } else {
+              // Firehose Whip + pressurized water blast!
+              p.airStyle = 'hose_whip';
+              p.vx = dirX * 2.8;
+              p.vy = input.dy * 1.2;
+              p.vz = Math.max(p.vz, 1.0);
+              this.audio.kick();
+              this._spawnHitText(p.x + dirX * 14, p.y, p.z + 12, '¡LATIGAZO MANGUERA!', '#38bdf8');
+              this._spawnProjectile(p, 'water_whip', dirX * 7.6, input.dy * 2.2, -0.5);
+            }
+          } else if (prof === 'doctor') {
+            // Flying Scalpel Throw!
+            p.airStyle = 'scalpel_throw';
+            p.vx = dirX * 2.2;
+            p.vy = input.dy * 1.2;
+            p.vz = Math.max(p.vz, 1.2);
+            this.audio.punch();
+            this._spawnHitText(p.x + dirX * 12, p.y, p.z + 12, '¡LANZA BISTURÍ!', '#38bdf8');
+            this._spawnProjectile(p, 'scalpel', dirX * 8.4, input.dy * 2.4, -0.55);
+          } else if (prof === 'builder') {
+            // Spinning Sledgehammer Dive Slam!
+            p.airStyle = 'hammer_spin';
+            p.vx = dirX * 4.3;
+            p.vy = input.dy * 1.6;
+            p.vz = -1.8;
+            this.audio.punch();
+            this._spawnHitText(p.x, p.y, p.z + 12, '¡GIRO DE MAZA!', '#facc15');
+            this._spawnParticles(p.x, p.y, p.z + 14, '#cbd5e1', 8, 2.6);
+          } else if (prof === 'chef') {
+            // Aerial Spinning Frying Pan Smash!
+            p.airStyle = 'pan_smash';
+            p.vx = dirX * 4.1;
+            p.vy = input.dy * 1.6;
+            p.vz = Math.max(p.vz, 1.3);
+            this.audio.postHit();
+            this._spawnHitText(p.x, p.y, p.z + 12, '¡SARTENAZO AÉREO!', '#f59e0b');
+            this._spawnParticles(p.x + dirX * 12, p.y, p.z + 14, '#facc15', 8, 2.8);
+          } else if (prof === 'police') {
+            // Mid-air Tactical Pistol Shot!
+            p.airStyle = 'pistol_shot';
+            p.vx = -dirX * 1.4; // cool recoil!
+            p.vy = input.dy * 1.0;
+            p.vz = Math.max(p.vz, 1.4);
+            this.audio.punch();
+            this._spawnHitText(p.x + dirX * 14, p.y, p.z + 12, '¡DISPARO TÁCTICO!', '#60a5fa');
+            this._spawnParticles(p.x + dirX * 18, p.y, p.z + 16, '#fef08a', 6, 3.0);
+            this._spawnProjectile(p, 'bullet', dirX * 10.2, input.dy * 2.2, -0.45);
+          } else if (prof === 'electrician') {
+            // Mid-air High-Voltage Electric Discharge!
+            p.airStyle = 'air_thunder';
+            p.vx = dirX * 3.4;
+            p.vy = input.dy * 1.4;
+            p.vz = Math.max(p.vz, 1.5);
+            this.audio.lightning();
+            this._spawnHitText(p.x, p.y, p.z + 14, '¡DESCARGA AÉREA!', '#38bdf8');
+            this._spawnShockwave(p.x, p.y, p.z + 14, '#38bdf8', 32);
+            this._spawnProjectile(p, 'spark_bolt', dirX * 8.2, input.dy * 2.2, -0.5);
+          } else {
+            p.airStyle = 'axe_spin';
+            p.vx = dirX * 3.8;
+            p.vy = input.dy * 1.6;
+            p.vz = Math.min(p.vz, 1.4);
+            this.audio.punch();
+            this._spawnHitText(p.x + p.facing * 12, p.y, p.z + 10, `${p.team.punchName || '¡GOLPE!'} AÉREO`, p.team.punchColor || '#facc15');
+          }
         }
       }
 
-      // Pass / Profession Slide Tackle / Flying Jump Kick!
+      // Pass / Profession Slide Tackle / Varied Aerial Kicks!
       if (input.pass) {
         if (hasBall) {
           p.shotCharge = 0;
           this._passBall(p, input.dx, input.dy);
         } else if (p.z === 0) {
           p.state = 'tackle';
+          p.airStyle = null;
           p.stateTimer = 20;
-          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.5;
+          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.6;
           p.vy = input.dy * 2.1;
           this.audio.kick();
           this._spawnHitText(p.x + p.facing * 10, p.y, p.z + 4, p.team.tackleName || '¡BARRIDA!', p.team.tackleColor || '#38bdf8');
         } else {
-          // CLASSIC KUNIO-KUN FLYING JUMP KICK!
+          // 3 VARIED AERIAL KICKS: Spinning Kick, Diagonal Knee Dive, or Classic Flying Kick!
+          const dirX = input.dx !== 0 ? Math.sign(input.dx) : p.facing;
+          p.facing = dirX;
           p.state = 'air_kick';
-          p.stateTimer = 20;
-          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.9;
-          p.vy = input.dy * 1.8;
-          p.vz = Math.max(p.vz, 0.9);
+          p.stateTimer = 22;
+          p.airAttackCount = (p.airAttackCount || 0) + 1;
+
+          let kickStyle = 'fly_kick';
+          if (input.dy > 0.35 || p.airAttackCount % 3 === 2) {
+            kickStyle = 'knee_dive';
+          } else if (Math.abs(input.dx) < 0.2 || p.airAttackCount % 3 === 1) {
+            kickStyle = 'spin_kick';
+          }
+          p.airStyle = kickStyle;
           this.audio.kick();
-          this._spawnHitText(p.x + p.facing * 10, p.y, p.z + 8, '¡PATADA VOLADORA!', '#fde047');
+
+          if (kickStyle === 'knee_dive') {
+            p.vx = dirX * 5.2;
+            p.vy = input.dy * 2.0;
+            p.vz = -2.2; // Diagonal diving knee!
+            this._spawnHitText(p.x + dirX * 10, p.y, p.z + 10, '¡RODILLAZO DIAGONAL!', '#fb923c');
+          } else if (kickStyle === 'spin_kick') {
+            p.vx = dirX * 4.4;
+            p.vy = input.dy * 1.8;
+            p.vz = Math.max(p.vz, 1.5); // Hurricane spinning kick!
+            this._spawnHitText(p.x, p.y, p.z + 12, '¡PATADA GIRATORIA!', '#facc15');
+          } else {
+            p.vx = dirX * 5.0;
+            p.vy = input.dy * 1.8;
+            p.vz = Math.max(p.vz, 0.9);
+            this._spawnHitText(p.x + dirX * 10, p.y, p.z + 8, '¡PATADA VOLADORA!', '#fde047');
+          }
         }
       }
     }
@@ -1070,37 +1236,201 @@
       }
     }
 
+    _spawnProjectile(owner, kind, vx, vy, vz = 0) {
+      this.projectiles.push({
+        owner,
+        teamIdx: owner.teamIdx,
+        kind, // 'scalpel' | 'bullet' | 'spark_bolt' | 'water_whip'
+        x: owner.x + owner.facing * 14,
+        y: owner.y,
+        z: owner.z + 15,
+        vx,
+        vy,
+        vz,
+        facing: owner.facing,
+        spin: 0,
+        life: kind === 'water_whip' ? 22 : (kind === 'bullet' ? 36 : 42)
+      });
+    }
+
+    _updateProjectiles() {
+      for (let i = this.projectiles.length - 1; i >= 0; i--) {
+        const pr = this.projectiles[i];
+        pr.x += pr.vx;
+        pr.y += pr.vy;
+        pr.z += pr.vz;
+        pr.spin += 0.45 * pr.facing;
+        pr.life--;
+
+        if (pr.kind === 'water_whip' && this.frame % 2 === 0) {
+          this._spawnParticles(pr.x, pr.y, pr.z, '#38bdf8', 2, 1.5);
+        } else if (pr.kind === 'spark_bolt' && this.frame % 2 === 0) {
+          this._spawnParticles(pr.x, pr.y, pr.z, '#fef08a', 2, 1.6);
+        }
+
+        // Check collision with opposing players
+        let hit = false;
+        for (const target of this.players) {
+          if (target.teamIdx === pr.teamIdx) continue;
+          if (target.stunTimer > 0 || target.shockTimer > 0 || target.invulnTimer > 0) continue;
+          const dist = Math.hypot(target.x - pr.x, (target.y - pr.y) * 1.35);
+          if (dist < 18 && Math.abs(target.z + 12 - pr.z) < 22) {
+            if (target.role === 'gk') {
+              // Goalkeeper blocks projectiles!
+              this.audio.postHit();
+              this._spawnShockwave(target.x, target.y, target.z + 14, '#38bdf8', 20);
+              this._spawnHitText(target.x, target.y, target.z + 10, '¡BLOQUEADO!', '#38bdf8');
+              hit = true;
+              break;
+            }
+            const dir = Math.sign(pr.vx) || pr.facing;
+            const cfg = {
+              scalpel: { label: '¡CORTE BISTURÍ!', color: '#ef4444', blood: 20, stun: 52, shock: false },
+              bullet: { label: '¡IMPACTO!', color: '#facc15', blood: 18, stun: 56, shock: false },
+              spark_bolt: { label: '¡ELECTROCUTADO!', color: '#38bdf8', blood: 8, stun: 48, shock: true },
+              water_whip: { label: '¡CHORRO A PRESIÓN!', color: '#38bdf8', blood: 6, stun: 46, shock: false }
+            }[pr.kind] || { label: '¡IMPACTO!', color: '#facc15', blood: 12, stun: 48, shock: false };
+
+            this._knockOutPlayer(target, dir * 3.4, (target.y - pr.y) * 0.08, 2.7, cfg.stun, {
+              bloodCount: cfg.blood,
+              label: cfg.label,
+              color: cfg.color,
+              dirX: dir
+            });
+            this._spawnShockwave(target.x, target.y, target.z + 12, cfg.color, 24);
+            if (cfg.shock) {
+              target.shockTimer = 38;
+              this.audio.lightning();
+            }
+            hit = true;
+            break;
+          }
+        }
+
+        if (hit || pr.life <= 0 || pr.z <= 0 || pr.x < PITCH_LEFT - 10 || pr.x > PITCH_RIGHT + 10) {
+          if (!hit && pr.z <= 0) {
+            this._spawnParticles(pr.x, pr.y, 2, pr.kind === 'water_whip' ? '#38bdf8' : '#e2e8f0', 4, 1.8);
+          }
+          this.projectiles.splice(i, 1);
+        }
+      }
+    }
+
     _aiGoalkeeper(gk) {
       const isLeft = gk.teamIdx === 0;
+      const outDir = isLeft ? 1 : -1;
       const baseX = isLeft ? PITCH_LEFT + 18 : PITCH_RIGHT - 18;
-      const goalMidY = (GOAL_TOP + GOAL_BOTTOM) / 2;
+      const boxLimitX = isLeft ? PITCH_LEFT + 132 : PITCH_RIGHT - 132;
+      const boxTop = GOAL_TOP - 46;
+      const boxBottom = GOAL_BOTTOM + 46;
 
       if (this.ball.owner === gk) {
         // Clear/pass to forward teammate quickly
         if (gk.aiCooldown <= 0) {
-          gk.facing = isLeft ? 1 : -1;
-          this._passBall(gk, gk.facing, (Math.random() - 0.5) * 0.8);
-          gk.aiCooldown = 30;
+          gk.facing = outDir;
+          this._passBall(gk, outDir, (Math.random() - 0.5) * 0.8);
+          gk.aiCooldown = 28;
         }
         return;
       }
 
-      const targetY = Math.max(GOAL_TOP + 8, Math.min(GOAL_BOTTOM - 8, this.ball.y));
-      const ballComingClose = Math.abs(this.ball.x - baseX) < 120;
-      const targetX = ballComingClose ? baseX + (isLeft ? 14 : -14) : baseX;
+      // 1. AGGRESSIVE BOX DEFENSE: Detect any opponent invading the penalty box!
+      let invader = null;
+      let invaderDist = Infinity;
+      for (const op of this.players) {
+        if (op.teamIdx === gk.teamIdx || op.stunTimer > 0 || op.shockTimer > 0) continue;
+        const inBoxX = isLeft ? op.x < boxLimitX : op.x > boxLimitX;
+        const inBoxY = op.y > boxTop && op.y < boxBottom;
+        if (inBoxX && inBoxY) {
+          const d = Math.hypot(op.x - gk.x, op.y - gk.y);
+          // Prioritize ball carrier inside the box!
+          const weight = this.ball.owner === op ? d * 0.45 : d;
+          if (weight < invaderDist) {
+            invaderDist = weight;
+            invader = op;
+          }
+        }
+      }
+
+      // Launch GK Special Attacks against invaders inside the box!
+      if (invader && gk.aiCooldown <= 0 && gk.z === 0) {
+        const distToInv = Math.hypot(invader.x - gk.x, invader.y - gk.y);
+        const ang = Math.atan2(invader.y - gk.y, invader.x - gk.x);
+
+        if (distToInv < 56) {
+          gk.facing = Math.cos(ang) >= 0 ? 1 : -1;
+          if (invader.z > 8 || (!this.ball.owner && this.ball.z > 10)) {
+            // GK SPECIAL 1: Flying Iron Fist Punch!
+            gk.state = 'gk_punch';
+            gk.stateTimer = 22;
+            gk.vx = Math.cos(ang) * 4.5;
+            gk.vy = Math.sin(ang) * 2.8;
+            gk.vz = 4.6;
+            gk.aiCooldown = 46;
+            this.audio.punch();
+            this._spawnShockwave(gk.x, gk.y, 14, '#facc15', 24);
+            this._spawnHitText(gk.x, gk.y, 14, '¡PUÑO DE ARQUERO!', '#facc15');
+            return;
+          } else {
+            // GK SPECIAL 2: Armored Box Rush Charge!
+            gk.state = 'gk_rush';
+            gk.stateTimer = 20;
+            gk.vx = Math.cos(ang) * 5.2;
+            gk.vy = Math.sin(ang) * 3.1;
+            gk.aiCooldown = 44;
+            this.audio.kick();
+            this._spawnShockwave(gk.x, gk.y, 10, '#38bdf8', 24);
+            this._spawnHitText(gk.x, gk.y, 12, '¡SALIDA DE ARQUERO!', '#38bdf8');
+            return;
+          }
+        }
+      }
+
+      // 2. GK SPECIAL 3: Acrobat Dive to stop fast incoming shots to the corners!
+      const ballMovingTowardGoal = isLeft ? this.ball.vx < -3.2 : this.ball.vx > 3.2;
+      const ballNearGoalX = Math.abs(this.ball.x - baseX) < 115;
+      if (!this.ball.owner && ballMovingTowardGoal && ballNearGoalX && gk.z === 0 && gk.aiCooldown <= 0) {
+        const dyBall = this.ball.y - gk.y;
+        if (Math.abs(dyBall) > 20 && Math.abs(dyBall) < 75) {
+          gk.state = 'dive';
+          gk.stateTimer = 18;
+          gk.vx = outDir * 1.4;
+          gk.vy = Math.sign(dyBall) * 4.6;
+          gk.vz = 2.6;
+          gk.facing = outDir;
+          gk.aiCooldown = 36;
+          this.audio.jump();
+          this._spawnHitText(gk.x, gk.y, 10, '¡VOLADA!', '#38bdf8');
+          return;
+        }
+      }
+
+      // 3. Smart positioning: rush out to close down box invaders or cover goal angle
+      const spd = this.difficulty === 'hard' ? 2.85 : 2.35;
+      let targetX = baseX;
+      let targetY = Math.max(GOAL_TOP + 8, Math.min(GOAL_BOTTOM - 8, this.ball.y));
+
+      if (invader && (this.ball.owner === invader || Math.hypot(this.ball.x - invader.x, this.ball.y - invader.y) < 55)) {
+        // Actively charge out to intercept the attacker in the box!
+        targetX = invader.x;
+        targetY = invader.y;
+      } else if (Math.abs(this.ball.x - baseX) < 135) {
+        // Narrow the shooting angle
+        targetX = baseX + outDir * 24;
+      }
 
       const dx = targetX - gk.x;
       const dy = targetY - gk.y;
-      const spd = this.difficulty === 'hard' ? 2.55 : 2.05;
       gk.vx = Math.abs(dx) > 3 ? Math.sign(dx) * Math.min(spd, Math.abs(dx)) : 0;
-      gk.vy = Math.abs(dy) > 3 ? Math.sign(dy) * Math.min(spd * 0.95, Math.abs(dy)) : 0;
-      gk.facing = isLeft ? 1 : -1;
+      gk.vy = Math.abs(dy) > 3 ? Math.sign(dy) * Math.min(spd * 0.96, Math.abs(dy)) : 0;
+      gk.facing = Math.abs(dx) > 12 ? Math.sign(dx) : outDir;
       gk.state = (Math.abs(gk.vx) > 0.2 || Math.abs(gk.vy) > 0.2) ? 'run' : 'idle';
 
-      // Jump to catch high shots
-      if (ballComingClose && this.ball.z > 14 && Math.hypot(this.ball.x - gk.x, this.ball.y - gk.y) < 38 && gk.z === 0) {
+      // Jump to punch/catch high incoming balls
+      if (ballNearGoalX && this.ball.z > 14 && Math.hypot(this.ball.x - gk.x, this.ball.y - gk.y) < 42 && gk.z === 0) {
         gk.vz = 5.0;
-        gk.state = 'jump';
+        gk.state = 'gk_punch';
+        gk.stateTimer = 18;
       }
     }
 
@@ -1934,6 +2264,7 @@
         else if (d.type === 'tornado') this.renderer.renderTornado(ctx, this, d.obj);
       }
 
+      this.renderer.renderProjectiles(ctx, this);
       this.renderer.renderGoalFront(ctx, this, true);
       this.renderer.renderGoalFront(ctx, this, false);
       this.renderer.renderLightning(ctx, this);
