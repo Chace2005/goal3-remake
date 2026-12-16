@@ -1007,9 +1007,8 @@
       } else if (p.stunTimer > 0) {
         ctx.rotate(p.facing * -1.45);
       } else if (isSlideTackle) {
-        // Real low-to-the-turf hip slide (~62 degrees reclined, dropped down onto the grass!)
-        ctx.translate(0, 8.2 * slideFactor);
-        ctx.rotate(p.facing * (-1.08 * slideFactor));
+        // Pure horizontal ground slide — NO body rotation/spinning! Just drop smoothly onto the turf.
+        ctx.translate(0, 6.8 * slideFactor);
       } else if (isSpinAttack) {
         // Full 360-degree mid-air hurricane spin!
         const spinProg = (24 - (p.stateTimer || 0)) / 24;
@@ -1065,14 +1064,14 @@
         ctx.beginPath(); ctx.arc(0, -14, 19, 0, Math.PI * 1.5); ctx.stroke();
       }
 
-      // Turf skid lines behind cleats during real slide tackle!
-      if (isSlideTackle && slideFactor > 0.45) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-14, -3); ctx.lineTo(-26, -3);
-        ctx.moveTo(-10, 1); ctx.lineTo(-22, 1);
-        ctx.stroke();
+      // Ground turf skid & speed streaks while sliding horizontally!
+      if (isSlideTackle && slideFactor > 0.35) {
+        const sOff = (frame % 4) * 3;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.fillRect(-26 - sOff, -5, 14, 2);
+        ctx.fillRect(-22 - sOff, -2, 12, 2);
+        ctx.fillStyle = 'rgba(134, 239, 172, 0.65)';
+        ctx.fillRect(-19 - sOff, -3.5, 9, 2);
       }
 
       // Trailing sprint speed lines!
@@ -1092,9 +1091,9 @@
 
       // Back arm (rounded sleeve + forearm)
       if (isSlideTackle) {
-        // Rear arm braced down on the grass for realistic slide balance!
-        this._pill(ctx, -11 * slideFactor - 4, -17 + 7 * slideFactor, 4.4, 9.5, 2, profStyle.skin, '#0f172a', 1.2);
-        this._pill(ctx, -11 * slideFactor - 4, -17 + 7 * slideFactor, 4.4, 4.5, 1.8, jersey, '#0f172a', 1.1);
+        // Rear arm angled back touching the turf behind the hip while sliding!
+        this._pill(ctx, -13.5, -14.5, 8.5, 4, 1.8, profStyle.skin, '#0f172a', 1.2);
+        this._pill(ctx, -10.5, -14.5, 5, 4, 1.6, jersey, '#0f172a', 1.1);
       } else if (isAirKick) {
         this._pill(ctx, -13, -16, 7.5, 4, 1.8, profStyle.skin, '#0f172a', 1.2);
       } else if (p.state === 'dive') {
@@ -1124,24 +1123,24 @@
         ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
         ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.arc(15, -8, 11.5, -0.75, 0.75); ctx.stroke();
-      } else if (isSlideTackle && slideFactor > 0.22) {
-        // Realistic football slide tackle: rear leg folded underneath, front leg straight along grass with studs up!
-        const sf = slideFactor;
-        // Folded trailing leg under hip
-        this._pill(ctx, -6, -6.5, 7.5, 4.4, 2, profStyle.skin, '#0f172a', 1.2);
-        this._pill(ctx, -2.5, -4, 5.5, 3.4, 1.5, '#0f172a', '#0f172a', 1);
-        // Fully extended front tackling leg straight out from hip!
-        const extLen = 9 + 9.5 * sf;
-        this._pill(ctx, 1, -10, extLen, 4.6, 2, profStyle.skin, '#0f172a', 1.3);
+      } else if (isSlideTackle) {
+        // True horizontal ground-skimming slide tackle: rear leg folded flat, front leg extended straight along the grass!
+        const sf = Math.max(0.25, slideFactor);
+        // Trailing leg tucked flat on the turf behind the hip
+        this._pill(ctx, -10, -7.2, 8, 4.2, 2, profStyle.skin, '#0f172a', 1.2);
+        this._pill(ctx, -12, -6.5, 5.2, 3.4, 1.4, '#0f172a', '#0f172a', 1);
+        // Front tackling leg sliding straight along the grass!
+        const extLen = 8 + 11.5 * sf;
+        this._pill(ctx, 1, -8.2, extLen, 4.6, 2, profStyle.skin, '#0f172a', 1.3);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(1 + extLen * 0.45, -9, 5, 2.8);
+        ctx.fillRect(1 + extLen * 0.45, -7.3, 5.5, 2.8);
         ctx.fillStyle = jersey;
-        ctx.fillRect(1 + extLen * 0.45, -9, 2, 2.8);
-        // Upright cleats with golden studs facing target!
-        this._pill(ctx, 1 + extLen - 2.5, -11.5, 5.5, 6.8, 2, '#0f172a', '#0f172a', 1);
+        ctx.fillRect(1 + extLen * 0.45, -7.3, 2, 2.8);
+        // Upright boot with golden cleats sliding right along the pitch!
+        this._pill(ctx, 1 + extLen - 2, -10.2, 5.2, 6.8, 1.8, '#0f172a', '#0f172a', 1);
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(1 + extLen + 2.8, -10.5, 2.2, 1.4);
-        ctx.fillRect(1 + extLen + 2.8, -7.2, 2.2, 1.4);
+        ctx.fillRect(1 + extLen + 3, -9.4, 2.2, 1.4);
+        ctx.fillRect(1 + extLen + 3, -6.0, 2.2, 1.4);
       } else if (isAirKick) {
         // Classic Flying Kick or Spinning Kick extended leg!
         this._pill(ctx, -5, -7.5, 8, 4.2, 2, profStyle.skin, '#0f172a', 1.2);
@@ -1309,13 +1308,8 @@
         ctx.restore();
       }
 
-      // Counter-rotate head slightly during slide tackle so the player keeps eyes locked forward on the ball!
       ctx.save();
-      if (isSlideTackle && slideFactor > 0.1) {
-        ctx.translate(0, -24);
-        ctx.rotate(0.62 * slideFactor);
-        ctx.translate(0, 24);
-      }
+      // Keep head completely level and looking straight forward while sliding!
 
       // Organic Rounded Chibi/Anime Head (unique skin & hair per teammate!)
       ctx.fillStyle = profStyle.skin;
