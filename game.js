@@ -1,16 +1,16 @@
 // NEKKETSU GOAL 3 - HTML5 2.5D Retro Soccer Engine
 (() => {
-  const W = 640;
-  const H = 360;
-  const PITCH_W = 2080;
-  const PITCH_LEFT = 56;
-  const PITCH_RIGHT = PITCH_W - 56;
-  const PITCH_TOP = 116;
-  const PITCH_BOTTOM = 342;
-  const GOAL_TOP = 186;
-  const GOAL_BOTTOM = 274;
-  const GOAL_HEIGHT = 50;
-  const GOAL_DEPTH = 38;
+  const W = 720;
+  const H = 405;
+  const PITCH_W = 1880;
+  const PITCH_LEFT = 58;
+  const PITCH_RIGHT = PITCH_W - 58;
+  const PITCH_TOP = 96;
+  const PITCH_BOTTOM = 388;
+  const GOAL_TOP = 194;
+  const GOAL_BOTTOM = 290;
+  const GOAL_HEIGHT = 54;
+  const GOAL_DEPTH = 40;
   const GRAVITY = 0.34;
   const MATCH_SECONDS = 120; // 2-minute arcade match
 
@@ -192,6 +192,21 @@
       }
     }
 
+    setJoystickVector(dx, dy) {
+      // Smooth 360-degree analog vector in [-1, 1]
+      const mag = Math.hypot(dx, dy);
+      if (mag < 0.12) {
+        this.touchState.dx = 0;
+        this.touchState.dy = 0;
+      } else if (mag > 1) {
+        this.touchState.dx = dx / mag;
+        this.touchState.dy = dy / mag;
+      } else {
+        this.touchState.dx = dx;
+        this.touchState.dy = dy;
+      }
+    }
+
     startMatch({ mode, difficulty, teamAId, teamBId, stadiumId }) {
       this.audio.init();
       this.audio.whistle();
@@ -245,17 +260,17 @@
 
       if (this.stadium.hazard === 'lightning') {
         this.puddles = [
-          { x: 420, y: 195, rx: 52, ry: 20, electrified: 0 },
-          { x: 840, y: 288, rx: 58, ry: 22, electrified: 0 },
-          { x: 1040, y: 175, rx: 48, ry: 18, electrified: 0 },
-          { x: 1260, y: 265, rx: 54, ry: 20, electrified: 0 },
-          { x: 1640, y: 198, rx: 52, ry: 20, electrified: 0 }
+          { x: 400, y: 175, rx: 52, ry: 22, electrified: 0 },
+          { x: 780, y: 318, rx: 58, ry: 24, electrified: 0 },
+          { x: 960, y: 158, rx: 48, ry: 20, electrified: 0 },
+          { x: 1180, y: 295, rx: 54, ry: 22, electrified: 0 },
+          { x: 1480, y: 188, rx: 52, ry: 22, electrified: 0 }
         ];
       } else if (this.stadium.hazard === 'tornado') {
         this.tornadoes = [
-          { x: 560, y: 205, vx: 0.95, vy: 0.45, phase: 0 },
-          { x: 1040, y: 278, vx: -0.85, vy: -0.48, phase: 2.1 },
-          { x: 1520, y: 195, vx: 0.78, vy: 0.52, phase: 4.0 }
+          { x: 520, y: 185, vx: 0.95, vy: 0.55, phase: 0 },
+          { x: 940, y: 310, vx: -0.85, vy: -0.55, phase: 2.1 },
+          { x: 1380, y: 195, vx: 0.78, vy: 0.58, phase: 4.0 }
         ];
       }
     }
@@ -295,14 +310,14 @@
 
       this.players = [
         // Team A (Left -> attacks Right)
-        this._createPlayer(0, 'gk', 3, PITCH_LEFT + 30, midY),
-        this._createPlayer(0, 'df', 2, midX - 480, midY - 58),
-        this._createPlayer(0, 'mf', 1, midX - 230, midY + 66),
+        this._createPlayer(0, 'gk', 3, PITCH_LEFT + 32, midY),
+        this._createPlayer(0, 'df', 2, midX - 420, midY - 78),
+        this._createPlayer(0, 'mf', 1, midX - 200, midY + 86),
         this._createPlayer(0, 'st', 0, midX - (kickoffTeam === 0 ? 24 : 95), midY),
         // Team B (Right -> attacks Left)
-        this._createPlayer(1, 'gk', 3, PITCH_RIGHT - 30, midY),
-        this._createPlayer(1, 'df', 2, midX + 480, midY + 58),
-        this._createPlayer(1, 'mf', 1, midX + 230, midY - 66),
+        this._createPlayer(1, 'gk', 3, PITCH_RIGHT - 32, midY),
+        this._createPlayer(1, 'df', 2, midX + 420, midY + 78),
+        this._createPlayer(1, 'mf', 1, midX + 200, midY - 86),
         this._createPlayer(1, 'st', 0, midX + (kickoffTeam === 1 ? 24 : 95), midY)
       ];
 
@@ -407,9 +422,10 @@
         turbo = !!(this.keys['ShiftRight'] || this.keys['KeyO']);
       }
 
-      if (dx !== 0 && dy !== 0) {
-        dx *= 0.7071;
-        dy *= 0.7071;
+      const mag = Math.hypot(dx, dy);
+      if (mag > 1) {
+        dx /= mag;
+        dy /= mag;
       }
       return { dx, dy, shoot, pass, jump, switchBtn, turbo };
     }

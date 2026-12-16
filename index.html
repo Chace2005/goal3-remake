@@ -163,48 +163,53 @@
       pointer-events: none;
     }
 
-    /* Classic Translucent Cross D-Pad */
-    .dpad-ring {
+    /* Translucent 360° Virtual Analog Joystick */
+    .joy-base {
       pointer-events: auto;
       position: relative;
-      width: clamp(120px, 30vmin, 176px);
-      height: clamp(120px, 30vmin, 176px);
+      width: clamp(124px, 32vmin, 174px);
+      height: clamp(124px, 32vmin, 174px);
       border-radius: 50%;
-      background: rgba(15, 23, 42, 0.24);
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(3, 1fr);
-      padding: 8px;
-      gap: 3px;
-      backdrop-filter: blur(2px);
-    }
-    .dpad-btn {
-      pointer-events: auto;
-      background: rgba(30, 41, 59, 0.52);
-      border: 1.5px solid rgba(255, 255, 255, 0.35);
-      color: rgba(255, 255, 255, 0.85);
-      border-radius: 8px;
-      font-size: clamp(0.95rem, 2.2vw, 1.3rem);
-      font-weight: 900;
+      background: radial-gradient(circle, rgba(30, 41, 59, 0.25) 0%, rgba(15, 23, 42, 0.45) 100%);
+      border: 2px solid rgba(255, 255, 255, 0.32);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0;
+      backdrop-filter: blur(2px);
       touch-action: none;
-      transition: background 0.06s, transform 0.06s;
     }
-    .dpad-btn.pressed,
-    .dpad-btn:active {
-      background: rgba(250, 204, 21, 0.72);
-      color: #0f172a;
-      border-color: #fef08a;
-      transform: scale(0.94);
+    .joy-marks {
+      position: absolute;
+      inset: 8px;
+      pointer-events: none;
+      color: rgba(255, 255, 255, 0.35);
+      font-size: 0.72rem;
+      font-weight: 900;
     }
-    .dpad-center {
-      background: rgba(15, 23, 42, 0.38);
+    .joy-marks span {
+      position: absolute;
+    }
+    .joy-marks .m-up { top: 0; left: 50%; transform: translateX(-50%); }
+    .joy-marks .m-down { bottom: 0; left: 50%; transform: translateX(-50%); }
+    .joy-marks .m-left { left: 2px; top: 50%; transform: translateY(-50%); }
+    .joy-marks .m-right { right: 2px; top: 50%; transform: translateY(-50%); }
+    .joy-knob {
+      width: 44%;
+      height: 44%;
       border-radius: 50%;
-      margin: 6px;
+      background: radial-gradient(circle at 35% 35%, rgba(248, 250, 252, 0.78), rgba(148, 163, 184, 0.55));
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+      transform: translate(0px, 0px);
+      transition: background 0.08s, border-color 0.08s;
+    }
+    .joy-base.active {
+      border-color: rgba(250, 204, 21, 0.7);
+    }
+    .joy-base.active .joy-knob {
+      background: radial-gradient(circle at 35% 35%, rgba(254, 240, 138, 0.9), rgba(234, 179, 8, 0.68));
+      border-color: #fef08a;
     }
 
     /* Classic Translucent Arcade Action Buttons */
@@ -365,17 +370,15 @@
       </div>
 
       <div class="overlay-bottom-row">
-        <!-- Classic Cross D-Pad -->
-        <div class="dpad-ring">
-          <div></div>
-          <button class="dpad-btn" data-touch="up">▲</button>
-          <div></div>
-          <button class="dpad-btn" data-touch="left">◀</button>
-          <div class="dpad-center"></div>
-          <button class="dpad-btn" data-touch="right">▶</button>
-          <div></div>
-          <button class="dpad-btn" data-touch="down">▼</button>
-          <div></div>
+        <!-- Translucent 360° Virtual Analog Joystick -->
+        <div class="joy-base" id="joyBase">
+          <div class="joy-marks">
+            <span class="m-up">▲</span>
+            <span class="m-down">▼</span>
+            <span class="m-left">◀</span>
+            <span class="m-right">▶</span>
+          </div>
+          <div class="joy-knob" id="joyKnob"></div>
         </div>
 
         <!-- Classic Round Arcade Buttons -->
@@ -622,7 +625,64 @@
     });
     syncOverlayState();
 
-    // Multitouch pointer binding for D-Pad and Action Buttons
+    // Smooth 360° Multitouch Virtual Analog Joystick
+    const joyBase = document.getElementById('joyBase');
+    const joyKnob = document.getElementById('joyKnob');
+    let joyPointerId = null;
+
+    function updateJoystickFromEvent(e) {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.38;
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      game.setJoystickVector(dx / maxR, dy / maxR);
+    }
+
+    function resetJoystick() {
+      joyPointerId = null;
+      joyBase.classList.remove('active');
+      joyKnob.style.transform = 'translate(0px, 0px)';
+      game.setJoystickVector(0, 0);
+    }
+
+    joyBase.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joyPointerId = e.pointerId;
+      joyBase.classList.add('active');
+      try { joyBase.setPointerCapture(e.pointerId); } catch (_) {}
+      updateJoystickFromEvent(e);
+    });
+
+    joyBase.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      updateJoystickFromEvent(e);
+    });
+
+    joyBase.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      resetJoystick();
+    });
+
+    joyBase.addEventListener('pointercancel', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      resetJoystick();
+    });
+
+    joyBase.addEventListener('lostpointercapture', () => {
+      if (joyPointerId !== null) resetJoystick();
+    });
+
+    // Multitouch pointer binding for Action Buttons (TURBO, A, B, C, CAMBIAR)
     document.querySelectorAll('[data-touch]').forEach((btn) => {
       const action = btn.getAttribute('data-touch');
       const onDown = (e) => {

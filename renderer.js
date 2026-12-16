@@ -191,35 +191,32 @@
 
       // Stadium upper roof & tiered stands (parallax 0.45)
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(0, 56, W, 8);
+      ctx.fillRect(0, 44, W, 6);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(0, 64, W, 38);
+      ctx.fillRect(0, 50, W, 32);
 
       // Stand stair steps
       ctx.fillStyle = '#273449';
-      for (let row = 0; row < 4; row++) {
-        ctx.fillRect(0, 65 + row * 9, W, 4);
+      for (let row = 0; row < 3; row++) {
+        ctx.fillRect(0, 51 + row * 10, W, 4);
       }
 
       // Detailed animated pixel crowd with waving flags
       const standOff = -Math.floor(camX * 0.45) % 28;
       const shirtColors = [game.teamA.jersey, game.teamB.jersey, '#facc15', '#f8fafc', '#38bdf8', '#22c55e', '#fb923c'];
       const skinTones = ['#f6c79c', '#e5a97c', '#b8764b', '#fbd3b0'];
-      for (let row = 0; row < 4; row++) {
-        const yBase = 69 + row * 8;
+      for (let row = 0; row < 3; row++) {
+        const yBase = 55 + row * 9;
         for (let x = standOff - 14; x < W + 14; x += 11) {
           const seed = Math.abs(Math.floor((x - standOff) * 13 + row * 47));
           const excited = game.state === 'goal' || game.ball?.superType;
           const bob = (((frame >> (excited ? 2 : 4)) + seed) % 2 === 0) ? (excited ? -3 : -1) : 0;
-          // Body
           ctx.fillStyle = shirtColors[seed % shirtColors.length];
           ctx.fillRect(x, yBase + bob, 6, 5);
-          // Head
           ctx.fillStyle = skinTones[seed % skinTones.length];
           ctx.fillRect(x + 1, yBase - 3 + bob, 4, 3);
           ctx.fillStyle = '#111827';
           ctx.fillRect(x + 1, yBase - 4 + bob, 4, 1);
-          // Occasional waving scarf/flag
           if (seed % 11 === 0) {
             const wave = Math.sin(frame * 0.25 + seed) * 2;
             ctx.fillStyle = seed % 2 === 0 ? game.teamA.jersey : game.teamB.jersey;
@@ -228,11 +225,11 @@
         }
       }
 
-      // Detailed retro ad boards along the touchline
+      // Detailed retro ad boards along the top touchline (ending at y=94, right above PITCH_TOP=96!)
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 99, W, 14);
+      ctx.fillRect(0, 81, W, 13);
       ctx.fillStyle = '#475569';
-      ctx.fillRect(0, 99, W, 1);
+      ctx.fillRect(0, 81, W, 1);
       const ads = [
         { bg: '#dc2626', fg: '#fef08a', txt: 'NEKKETSU' },
         { bg: '#1d4ed8', fg: '#ffffff', txt: 'GOAL 3' },
@@ -247,9 +244,9 @@
         const idx = Math.abs(Math.round((x - adOff) / adW)) % ads.length;
         const ad = ads[idx];
         ctx.fillStyle = ad.bg;
-        ctx.fillRect(x + 2, 101, adW - 4, 10);
+        ctx.fillRect(x + 2, 83, adW - 4, 9);
         ctx.fillStyle = ad.fg;
-        ctx.fillText(ad.txt, x + adW / 2, 109);
+        ctx.fillText(ad.txt, x + adW / 2, 90);
       }
     }
 
