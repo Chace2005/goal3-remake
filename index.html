@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEKKETSU GOAL 3 — Prototipo HTML5</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      gap: 12px;
+    }
+    .header {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #111827;
+      border: 2px solid #334155;
+      border-radius: 10px;
+    }
+    .title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #facc15;
+      letter-spacing: 1px;
+    }
+    .subtitle {
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    button, select {
+      font-family: inherit;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    button:hover { background: #334155; }
+    button.primary {
+      background: #e63946;
+      border-color: #f87171;
+      font-weight: 800;
+      padding: 8px 18px;
+      font-size: 0.9rem;
+    }
+    button.primary:hover { background: #dc2626; }
+    button.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
+    .stage-wrap {
+      width: 100%;
+      max-width: 960px;
+      background: #020617;
+      border: 3px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .panel {
+      width: 100%;
+      max-width: 960px;
+      background: #111827;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field label {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+    }
+    .super-hint {
+      font-size: 0.72rem;
+      color: #facc15;
+      min-height: 1.1em;
+    }
+    .controls-grid {
+      width: 100%;
+      max-width: 960px;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    .controls-grid strong { color: #facc15; }
+    kbd {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.72rem;
+      color: #38bdf8;
+    }
+    .touch-pad {
+      display: none;
+      width: 100%;
+      max-width: 960px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+      gap: 12px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .touch-pad.visible { display: flex; }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 4px;
+    }
+    .dpad button, .ab-btns button {
+      font-weight: 800;
+      touch-action: none;
+    }
+    .ab-btns {
+      display: flex;
+      gap: 8px;
+    }
+    .ab-btns button {
+      width: 66px;
+      height: 54px;
+      border-radius: 12px;
+    }
+    @media (max-width: 720px) {
+      .touch-pad { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">⚽ NEKKETSU GOAL 3</div>
+      <div class="subtitle">Prototipo HTML5 8-bit · Sin árbitro · Supertiros · Rayos y Tornados</div>
+    </div>
+    <div class="toolbar">
+      <button id="btnBgm">🎵 Música: OFF</button>
+      <button id="btnMute">🔊 SFX: ON</button>
+      <button id="btnTouch">📱 Controles Táctiles</button>
+      <button id="btnFull">⛶ Pantalla Completa</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap" id="stageWrap">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <div class="touch-pad" id="touchPad">
+    <div class="dpad">
+      <div></div><button data-touch="up">▲</button><div></div>
+      <button data-touch="left">◀</button><div></div><button data-touch="right">▶</button>
+      <div></div><button data-touch="down">▼</button><div></div>
+    </div>
+    <div class="ab-btns">
+      <button data-touch="pass" style="background:#0284c7;">PASE<br>BARRIDA</button>
+      <button data-touch="jump" style="background:#16a34a;">SALTO<br>CHILENA</button>
+      <button data-touch="shoot" style="background:#dc2626;">TIRO<br>PIÑA</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="field">
+      <label for="selMode">Modo de Juego</label>
+      <select id="selMode">
+        <option value="1p">1P vs CPU (Partido)</option>
+        <option value="2p">2P Local (Mismo teclado)</option>
+        <option value="penalties">Tanda de Penales (1P vs CPU)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="selDiff">Dificultad CPU</label>
+      <select id="selDiff">
+        <option value="normal">Normal</option>
+        <option value="hard">Difícil (Modo Nekketsu)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="selTeamA">Equipo 1 (Izquierda)</label>
+      <select id="selTeamA"></select>
+      <div class="super-hint" id="superAHint"></div>
+    </div>
+    <div class="field">
+      <label for="selTeamB">Equipo 2 (Derecha)</label>
+      <select id="selTeamB"></select>
+      <div class="super-hint" id="superBHint"></div>
+    </div>
+    <div class="field">
+      <label for="selStadium">Estadio / Clima</label>
+      <select id="selStadium"></select>
+    </div>
+    <div class="field">
+      <button id="btnStart" class="primary">▶ ¡JUGAR PARTIDO!</button>
+    </div>
+  </div>
+
+  <div class="controls-grid">
+    <div>
+      <strong>Controles 1P (vs CPU):</strong><br />
+      Mover: <kbd>Flechas</kbd> o <kbd>WASD</kbd><br />
+      Tiro / Piña sin pelota: <kbd>Z</kbd> o <kbd>F</kbd><br />
+      Pase / Barrida: <kbd>X</kbd> o <kbd>G</kbd><br />
+      Salto / Chilena: <kbd>C</kbd>, <kbd>H</kbd> o <kbd>Espacio</kbd> · Cambiar jugador: <kbd>Shift</kbd> · Pausa: <kbd>P</kbd>
+    </div>
+    <div>
+      <strong>Controles 2P Local:</strong><br />
+      <strong>P1:</strong> <kbd>WASD</kbd> + <kbd>F</kbd> (Tiro/Piña) + <kbd>G</kbd> (Pase/Barrida) + <kbd>H</kbd> (Salto)<br />
+      <strong>P2:</strong> <kbd>Flechas</kbd> + <kbd>J</kbd> (Tiro/Piña) + <kbd>K</kbd> (Pase/Barrida) + <kbd>L</kbd> (Salto)
+    </div>
+    <div>
+      <strong>¿Cómo hacer SUPERTIROS?</strong><br />
+      1) Saltá (<kbd>C</kbd>/<kbd>Espacio</kbd>) y pateá (<kbd>Z</kbd>/<kbd>F</kbd>) en el aire con barra ≥ 45% para <strong>Chilena Supertiro</strong>.<br />
+      2) Al llenar la barra al 100% (pasando o tumbando rivales), tu próximo tiro sale <strong>SUPER</strong> automático.
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="teams.js"></script>
+  <script src="game.js"></script>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const game = new window.Goal3Game(canvas);
+
+    const selMode = document.getElementById('selMode');
+    const selDiff = document.getElementById('selDiff');
+    const selTeamA = document.getElementById('selTeamA');
+    const selTeamB = document.getElementById('selTeamB');
+    const selStadium = document.getElementById('selStadium');
+    const superAHint = document.getElementById('superAHint');
+    const superBHint = document.getElementById('superBHint');
+
+    // Populate teams & stadiums
+    for (const t of window.TEAMS) {
+      const optA = new Option(`${t.flag} ${t.name}`, t.id);
+      const optB = new Option(`${t.flag} ${t.name}`, t.id);
+      selTeamA.add(optA);
+      selTeamB.add(optB);
+    }
+    selTeamA.value = 'jpn';
+    selTeamB.value = 'bra';
+
+    for (const s of window.STADIUMS) {
+      selStadium.add(new Option(s.name, s.id));
+    }
+
+    function updateHints() {
+      const a = window.TEAMS.find((t) => t.id === selTeamA.value);
+      const b = window.TEAMS.find((t) => t.id === selTeamB.value);
+      superAHint.textContent = a ? `⚡ ${a.superName}` : '';
+      superBHint.textContent = b ? `⚡ ${b.superName}` : '';
+    }
+    selTeamA.addEventListener('change', updateHints);
+    selTeamB.addEventListener('change', updateHints);
+    updateHints();
+
+    document.getElementById('btnStart').addEventListener('click', () => {
+      game.startMatch({
+        mode: selMode.value,
+        difficulty: selDiff.value,
+        teamAId: selTeamA.value,
+        teamBId: selTeamB.value,
+        stadiumId: selStadium.value
+      });
+      canvas.focus();
+    });
+
+    const btnMute = document.getElementById('btnMute');
+    btnMute.addEventListener('click', () => {
+      const muted = game.audio.toggleMute();
+      btnMute.textContent = muted ? '🔇 SFX: OFF' : '🔊 SFX: ON';
+    });
+
+    const btnBgm = document.getElementById('btnBgm');
+    btnBgm.addEventListener('click', () => {
+      const on = game.audio.toggleBgm();
+      btnBgm.textContent = on ? '🎵 Música: ON' : '🎵 Música: OFF';
+      btnBgm.classList.toggle('active', on);
+    });
+
+    const touchPad = document.getElementById('touchPad');
+    document.getElementById('btnTouch').addEventListener('click', () => {
+      touchPad.classList.toggle('visible');
+    });
+
+    document.getElementById('btnFull').addEventListener('click', () => {
+      const wrap = document.getElementById('stageWrap');
+      if (!document.fullscreenElement) wrap.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    });
+
+    document.querySelectorAll('[data-touch]').forEach((btn) => {
+      const action = btn.getAttribute('data-touch');
+      const onDown = (e) => { e.preventDefault(); game.setTouchInput(action, true); };
+      const onUp = (e) => { e.preventDefault(); game.setTouchInput(action, false); };
+      btn.addEventListener('pointerdown', onDown);
+      btn.addEventListener('pointerup', onUp);
+      btn.addEventListener('pointerleave', onUp);
+      btn.addEventListener('pointercancel', onUp);
+    });
+  </script>
+</body>
+</html>
