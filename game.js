@@ -275,8 +275,11 @@
 
     _createPlayer(teamIdx, role, idx, x, y) {
       const team = teamIdx === 0 ? this.teamA : this.teamB;
+      const numbers = [10, 7, 4, 1];
       return {
         id: `${teamIdx}_${role}_${idx}`,
+        memberIdx: idx,
+        jerseyNum: numbers[idx] || (idx + 1),
         teamIdx,
         team,
         role,
@@ -297,6 +300,7 @@
         invulnTimer: 0,
         damageLevel: 0,
         stamina: 100,
+        sprinting: false,
         animTimer: Math.random() * 10,
         controlled: false,
         aiCooldown: 0
@@ -572,6 +576,8 @@
 
     _updatePlayers() {
       for (const p of this.players) {
+        p.sprinting = false; // Only the currently selected player in _controlPlayer can sprint!
+        if (!p.controlled) p.stamina = Math.min(100, (p.stamina || 100) + 0.25);
         if (p.invulnTimer > 0) p.invulnTimer--;
         if (p.aiCooldown > 0) p.aiCooldown--;
 
@@ -703,8 +709,8 @@
       }
 
       const tiredMult = p.stamina < 12 ? 0.86 : 1.0;
-      const sprintMult = p.sprinting ? 1.62 : tiredMult;
-      const baseSpeed = 2.65 * p.team.stats.speed * sprintMult * (this.ball.owner === p ? 0.94 : 1.0);
+      const sprintMult = p.sprinting ? 1.38 : tiredMult;
+      const baseSpeed = 2.6 * p.team.stats.speed * sprintMult * (this.ball.owner === p ? 0.94 : 1.0);
       p.vx = input.dx * baseSpeed;
       p.vy = input.dy * baseSpeed * 0.85;
       if (input.dx > 0.1) p.facing = 1;
@@ -713,9 +719,9 @@
       if (p.z === 0) {
         p.state = isMoving ? 'run' : 'idle';
         if (p.sprinting) {
-          p.animTimer += 0.22; // Turbo leg cycle!
-          if (this.frame % 3 === 0) {
-            this._spawnParticles(p.x - p.facing * 7, p.y, 2, '#fde047', 2, 1.8);
+          p.animTimer += 0.16; // Turbo leg cycle!
+          if (this.frame % 4 === 0) {
+            this._spawnParticles(p.x - p.facing * 7, p.y, 2, '#fde047', 2, 1.5);
           }
         }
       }
@@ -739,10 +745,12 @@
           this._shootBall(p, input.dx, input.dy, canSuper, isAir);
         } else if (p.z === 0) {
           p.state = 'punch';
-          p.stateTimer = 15;
-          p.vx = p.facing * 3.5;
-          p.vy = input.dy * 1.4;
+          p.stateTimer = 22;
+          p.vx = p.facing * 3.1;
+          p.vy = input.dy * 1.3;
           this.audio.punch();
+          this._spawnHitText(p.x + p.facing * 12, p.y, p.z + 6, p.team.punchName || '¡GOLPE!', p.team.punchColor || '#facc15');
+          this._spawnParticles(p.x + p.facing * 16, p.y, 16, p.team.punchColor || '#facc15', 5, 2.2);
         }
       }
 
@@ -752,10 +760,11 @@
           this._passBall(p, input.dx, input.dy);
         } else if (p.z === 0) {
           p.state = 'tackle';
-          p.stateTimer = 18;
-          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.9;
-          p.vy = input.dy * 2.2;
+          p.stateTimer = 20;
+          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.5;
+          p.vy = input.dy * 2.1;
           this.audio.kick();
+          this._spawnHitText(p.x + p.facing * 10, p.y, p.z + 4, p.team.tackleName || '¡BARRIDA!', p.team.tackleColor || '#38bdf8');
         }
       }
     }
@@ -1117,6 +1126,12 @@
         b.vy = o.vy;
         b.vz = 0;
         b.superType = null;
+        // Spin ball visibly while dribbling!
+        const dribbleSpd = Math.hypot(o.vx, o.vy);
+        if (dribbleSpd > 0.1) {
+          b.spin += (o.vx !== 0 ? o.vx : dribbleSpd * o.facing) * 0.28;
+          b.spinY = (b.spinY || 0) + o.vy * 0.25;
+        }
         return;
       }
 
@@ -1165,7 +1180,8 @@
       b.x += b.vx;
       b.y += b.vy;
       b.z += b.vz;
-      b.spin += b.vx * 0.15;
+      b.spin += b.vx * 0.28 + (b.superType ? 0.35 : 0);
+      b.spinY = (b.spinY || 0) + b.vy * 0.25;
 
       if (b.z > 0) {
         b.vz -= GRAVITY * (b.superType ? 0.45 : 1.0);

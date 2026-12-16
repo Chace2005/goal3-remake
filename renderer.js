@@ -741,50 +741,101 @@
       }
     }
 
+    _getMemberProfile(p) {
+      const idx = p.memberIdx || 0;
+      const skins = [p.team.skin, '#f9d5b5', '#c8875b', '#e7b387'];
+      const hairs = [p.team.hair, '#7c2d12', '#0f172a', '#d97706'];
+      const builds = [
+        { sx: 1.0, sy: 1.0, trait: 'captain' },  // #10 Captain
+        { sx: 0.94, sy: 0.97, trait: 'band' },   // #7 Speedy MF with nose strip
+        { sx: 1.13, sy: 1.05, trait: 'tank' },   // #4 Muscular DF with beard
+        { sx: 1.02, sy: 1.06, trait: 'gk' }      // #1 Tall GK with oversized gloves
+      ];
+      const b = builds[idx % builds.length];
+      return {
+        skin: skins[idx % skins.length],
+        hair: hairs[idx % hairs.length],
+        sx: b.sx,
+        sy: b.sy,
+        trait: b.trait
+      };
+    }
+
     _drawProfessionTool(ctx, p, bobY, frame) {
       const tool = p.team.punchTool;
+      // Smooth dynamic swing angle across the 22-frame punch window!
+      const prog = Math.max(0, Math.min(1, (22 - (p.stateTimer || 0)) / 22));
+      const swing = -0.75 + Math.sin(prog * Math.PI) * 1.45;
+
+      ctx.save();
+      ctx.translate(7, -18 - bobY);
+      ctx.rotate(swing);
+
       if (tool === 'axe') {
-        this._pill(ctx, 7, -22 - bobY, 12, 3, 1, '#92400e', '#0f172a', 1);
-        this._pill(ctx, 15, -27 - bobY, 6, 10, 2, '#dc2626', '#0f172a', 1.2);
+        // Oversized Firefighter Red & Silver Axe + Fiery Slash Arc!
+        this._pill(ctx, 0, -2.5, 19, 4, 1.5, '#92400e', '#0f172a', 1.2);
+        this._pill(ctx, 13, -10, 9, 14, 2.5, '#dc2626', '#0f172a', 1.4);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(19, -26 - bobY, 2, 8);
-        ctx.strokeStyle = 'rgba(239,68,68,0.85)';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(10, -18 - bobY, 13, -1.1, 0.7); ctx.stroke();
+        ctx.fillRect(19, -9, 3.5, 12);
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.arc(6, 0, 21, -1.2, 0.8); ctx.stroke();
       } else if (tool === 'defib') {
-        this._pill(ctx, 9, -23 - bobY, 6, 4, 1.5, '#e2e8f0', '#0f172a', 1);
-        this._pill(ctx, 9, -17 - bobY, 6, 4, 1.5, '#e2e8f0', '#0f172a', 1);
+        // Glowing Blue Defibrillator Paddles + Double Electric Arc!
+        this._pill(ctx, 3, -9, 9, 5.5, 2, '#f8fafc', '#0284c7', 1.4);
+        this._pill(ctx, 3, 2, 9, 5.5, 2, '#f8fafc', '#0284c7', 1.4);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(10, -8, 3, 4);
+        ctx.fillRect(10, 3, 3, 4);
         ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(15, -22 - bobY);
-        ctx.lineTo(20, -19 - bobY + (frame % 3));
-        ctx.lineTo(15, -15 - bobY);
+        ctx.moveTo(13, -6); ctx.lineTo(22, -2 + (frame % 4)); ctx.lineTo(13, 5);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.6;
         ctx.stroke();
       } else if (tool === 'hammer') {
-        this._pill(ctx, 7, -21 - bobY, 12, 3, 1, '#92400e', '#0f172a', 1);
-        this._pill(ctx, 15, -27 - bobY, 8, 13, 2, '#475569', '#0f172a', 1.3);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(16, -26 - bobY, 6, 3);
+        // Giant Construction Sledgehammer + Heavy Shock Arc!
+        this._pill(ctx, 0, -2.2, 18, 4, 1.5, '#92400e', '#0f172a', 1.2);
+        this._pill(ctx, 13, -11, 11, 18, 2.8, '#475569', '#0f172a', 1.5);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(15, -9.5, 7, 4);
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(8, 0, 22, -1.0, 0.7); ctx.stroke();
       } else if (tool === 'pan') {
-        this._pill(ctx, 7, -20 - bobY, 7, 2.5, 1, '#1e293b', '#0f172a', 1);
+        // Giant Cast-Iron Frying Pan + Golden CLANG Glint!
+        this._pill(ctx, 0, -2, 11, 3.5, 1.4, '#1e293b', '#0f172a', 1.2);
         ctx.fillStyle = '#0f172a';
-        ctx.beginPath(); ctx.arc(17, -19 - bobY, 6.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(17, 0, 9.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#475569';
-        ctx.beginPath(); ctx.arc(17, -19 - bobY, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(17, 0, 6.8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(22, -23 - bobY, 2, 2);
+        ctx.beginPath(); ctx.arc(24, -6, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.9)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(10, 0, 20, -1.1, 0.8); ctx.stroke();
       } else if (tool === 'baton') {
-        this._pill(ctx, 7, -21 - bobY, 15, 3.2, 1.4, '#0f172a', '#334155', 1);
+        // Police Tactical Baton + Flashing Red/Blue Siren Arc!
+        this._pill(ctx, 0, -2.5, 22, 4.6, 2, '#0f172a', '#475569', 1.3);
         ctx.fillStyle = '#60a5fa';
-        ctx.fillRect(17, -22 - bobY, 4, 5);
+        ctx.fillRect(15, -3, 5, 5.5);
+        ctx.strokeStyle = (frame >> 1) % 2 === 0 ? 'rgba(59,130,246,0.9)' : 'rgba(239,68,68,0.9)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(6, 0, 20, -1.1, 0.7); ctx.stroke();
       } else if (tool === 'wrench') {
-        this._pill(ctx, 7, -21 - bobY, 12, 3, 1, '#cbd5e1', '#0f172a', 1);
-        ctx.fillStyle = '#cbd5e1';
+        // Giant Steel Monkey Wrench + Crackling High-Voltage Sparks!
+        this._pill(ctx, 0, -2.5, 17, 4.5, 1.5, '#cbd5e1', '#0f172a', 1.3);
+        ctx.fillStyle = '#e2e8f0';
         ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(18, -19.5 - bobY, 4.5, 0.4, Math.PI * 2 - 0.4); ctx.lineTo(18, -19.5 - bobY); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(19, 0, 7, 0.45, Math.PI * 2 - 0.45); ctx.lineTo(19, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(22, -5); ctx.lineTo(27, 0); ctx.lineTo(22, 6); ctx.stroke();
       }
+      ctx.restore();
     }
 
     renderPlayer(ctx, game, p) {
@@ -792,12 +843,13 @@
       const y = Math.round(p.y);
       const z = Math.round(p.z);
       const frame = game.frame;
+      const profStyle = this._getMemberProfile(p);
 
       // Ground shadow
       const shadowScale = Math.max(0.48, 1 - z / 95);
       ctx.fillStyle = 'rgba(0,0,0,0.38)';
       ctx.beginPath();
-      ctx.ellipse(x, y + 2, 10.5 * shadowScale, 4.2 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 2, 10.5 * shadowScale * profStyle.sx, 4.2 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Controlled indicator arrow
@@ -821,7 +873,7 @@
 
       ctx.save();
       ctx.translate(x, y - z);
-      ctx.scale(0.84, 0.84);
+      ctx.scale(0.84 * profStyle.sx, 0.84 * profStyle.sy);
 
       // Electric shock skeleton flash!
       if (p.shockTimer > 0 && (frame >> 1) % 2 === 0) {
@@ -955,17 +1007,39 @@
           ctx.beginPath(); ctx.arc(20, -16, 2.5, 0, Math.PI * 2); ctx.fill();
         }
       } else if (p.state === 'celebrate') {
-        this._pill(ctx, -10, -28 - bobY, 4, 9, 2, p.team.skin, '#0f172a', 1.2);
-        this._pill(ctx, 6, -28 - bobY, 4, 9, 2, p.team.skin, '#0f172a', 1.2);
+        this._pill(ctx, -10, -28 - bobY, 4, 9, 2, profStyle.skin, '#0f172a', 1.2);
+        this._pill(ctx, 6, -28 - bobY, 4, 9, 2, profStyle.skin, '#0f172a', 1.2);
       } else {
         const armSwing = Math.round(stride * 3.5);
-        const handColor = p.team.profession === 'electrician' ? '#facc15' : (p.role === 'gk' ? '#f8fafc' : p.team.skin);
+        const handColor = p.team.profession === 'electrician' ? '#facc15' : (p.role === 'gk' ? '#facc15' : profStyle.skin);
         this._pill(ctx, 4.5 + armSwing, -20 - bobY, 4.4, 8.8, 2, handColor, '#0f172a', 1.2);
         this._pill(ctx, 4.5 + armSwing, -20 - bobY, 4.4, 4.5, 1.8, jersey, '#0f172a', 1.1);
+        // Captain gold armband on #10!
+        if (profStyle.trait === 'captain') {
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(4.8 + armSwing, -17.5 - bobY, 3.8, 2);
+        }
+        // Oversized padded GK gloves on #1!
+        if (profStyle.trait === 'gk') {
+          this._pill(ctx, 4 + armSwing, -14.5 - bobY, 5.5, 5, 2, '#f8fafc', '#0f172a', 1.1);
+        }
       }
 
-      // Organic Rounded Chibi/Anime Head (zero boxy squares!)
-      ctx.fillStyle = p.team.skin;
+      // Crisp Jersey Number (10, 7, 4, 1) on chest/side!
+      if (p.jerseyNum) {
+        ctx.save();
+        ctx.scale(p.facing, 1); // keep number un-mirrored!
+        ctx.font = 'bold 6px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(String(p.jerseyNum), 0.6, -13.6 - bobY);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(String(p.jerseyNum), 0, -14.2 - bobY);
+        ctx.restore();
+      }
+
+      // Organic Rounded Chibi/Anime Head (unique skin & hair per teammate!)
+      ctx.fillStyle = profStyle.skin;
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -974,7 +1048,7 @@
       ctx.stroke();
 
       // Rounded ear
-      ctx.fillStyle = p.team.skin;
+      ctx.fillStyle = profStyle.skin;
       ctx.beginPath(); ctx.arc(-7.6, -26.8 - bobY, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
       // Soft lower jaw shadow + rosy cheek
@@ -983,12 +1057,21 @@
       ctx.fillStyle = 'rgba(244, 63, 94, 0.24)';
       ctx.beginPath(); ctx.ellipse(4.5, -24.2 - bobY, 2.2, 1.2, 0, 0, Math.PI * 2); ctx.fill();
 
-      // Sideburn hair
-      ctx.fillStyle = p.team.hair;
+      // Sideburn hair (unique color per teammate!)
+      ctx.fillStyle = profStyle.hair;
       ctx.beginPath(); ctx.ellipse(-5.8, -29.5 - bobY, 2.2, 3.2, 0.15, 0, Math.PI * 2); ctx.fill();
 
       // Profession Headgear!
       this._drawProfessionHeadgear(ctx, p, bobY, frame);
+
+      // Unique member facial traits: #7 nose strip, #4 defender beard!
+      if (profStyle.trait === 'band') {
+        ctx.fillStyle = '#fef2f2';
+        ctx.fillRect(1.5, -25.4 - bobY, 4.2, 1.4);
+      } else if (profStyle.trait === 'tank' && p.team.profession !== 'doctor') {
+        ctx.fillStyle = profStyle.hair;
+        ctx.beginPath(); ctx.arc(2.2, -23.2 - bobY, 4.2, 0.15, Math.PI - 0.15); ctx.fill();
+      }
 
       // Expressive Anime Face + Profession Facial Identity!
       if (p.stunTimer > 0) {
@@ -1234,32 +1317,78 @@
           ctx.stroke();
         }
       } else {
-        // 3D Radial-shaded soccer ball + speed aura when kicked fast!
+        // Visibly Spinning 3D Soccer Ball (clipped rotating pentagon & seams!)
         const speed = Math.hypot(b.vx, b.vy);
-        if (speed > 4.8) {
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
-          ctx.beginPath(); ctx.arc(x - b.vx * 0.6, by - b.vy * 0.4, 8.5, 0, Math.PI * 2); ctx.fill();
+        if (speed > 4.2) {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+          ctx.beginPath(); ctx.arc(x - b.vx * 0.7, by - b.vy * 0.45, 9, 0, Math.PI * 2); ctx.fill();
         }
-        const bGrad = ctx.createRadialGradient(x - 2, by - 2.5, 1, x, by, 6.2);
+
+        const r = 6.6;
+        ctx.save();
+        ctx.translate(x, by);
+
+        // Clip inside ball sphere so rotating patches wrap around cleanly!
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.clip();
+
+        // 3D sphere shading
+        const bGrad = ctx.createRadialGradient(-2.2, -2.6, 1, 0, 0, r + 1);
         bGrad.addColorStop(0, '#ffffff');
-        bGrad.addColorStop(0.7, '#e2e8f0');
+        bGrad.addColorStop(0.68, '#e2e8f0');
         bGrad.addColorStop(1, '#94a3b8');
         ctx.fillStyle = bGrad;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+
+        // Rotating classic soccer pattern (clearly visible spin!)
+        const spin = b.spin || 0;
+        const spinY = b.spinY || 0;
+        const cx = Math.sin(spin) * 3.4;
+        const cy = Math.sin(spinY) * 2.2;
+
+        // Seam lines radiating from rolling center pentagon
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.lineWidth = 0.9;
+        for (let k = 0; k < 5; k++) {
+          const ang = spin * 0.65 + (k * Math.PI * 2) / 5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(ang) * 8, cy + Math.sin(ang) * 8);
+          ctx.stroke();
+        }
+
+        // Central rolling black pentagon
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        for (let k = 0; k < 5; k++) {
+          const ang = spin * 0.65 + (k * Math.PI * 2) / 5;
+          const px = cx + Math.cos(ang) * 2.6;
+          const py = cy + Math.sin(ang) * 2.6;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Surrounding edge patches wrapping around the sphere
+        for (let k = 0; k < 5; k++) {
+          const ang = spin * 0.65 + (k * Math.PI * 2) / 5;
+          const ex = cx + Math.cos(ang) * 7.2;
+          const ey = cy + Math.sin(ang) * 7.2;
+          ctx.beginPath(); ctx.arc(ex, ey, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Glossy top-left highlight
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath(); ctx.arc(-2.4, -2.5, 1.5, 0, Math.PI * 2); ctx.fill();
+
+        ctx.restore();
+
+        // Crisp outer ball outline
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.arc(x, by, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-        // Rotating pentagon panels
-        ctx.fillStyle = '#0f172a';
-        for (let k = 0; k < 3; k++) {
-          const ang = b.spin + k * 2.1;
-          const px = x + Math.cos(ang) * 2.9;
-          const py = by + Math.sin(ang) * 2.2;
-          ctx.beginPath(); ctx.arc(px, py, 1.5, 0, Math.PI * 2); ctx.fill();
-        }
-        // Crisp glossy specular dot
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(x - 2.2, by - 2.2, 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, by, r, 0, Math.PI * 2); ctx.stroke();
       }
     }
 
