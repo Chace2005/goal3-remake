@@ -499,6 +499,7 @@
               p.vz = -p.vz * 0.35;
               const turf = this.stadium.id === 'desert' ? '#eab308' : '#78350f';
               this._spawnParticles(p.x, p.y, 1, turf, 4, 1.8);
+              if (p.damageLevel >= 1) this._spawnBlood(p.x, p.y, 2, 5, Math.sign(p.vx) || 1);
             } else p.vz = 0;
             p.vx *= 0.84;
             p.vy *= 0.84;
@@ -518,14 +519,17 @@
             p.vx *= 0.92;
             p.vy *= 0.92;
             if (this.frame % 2 === 0) {
-              const turfColor = this.stadium.id === 'desert' ? '#fde047' : this.stadium.id === 'storm' ? '#78350f' : '#86efac';
-              this._spawnParticles(p.x - p.facing * 6, p.y, 2, turfColor, 2, 1.8);
+              // Profession-specific tackle trail!
+              this._spawnParticles(p.x - p.facing * 5, p.y, 3, p.team.tackleColor || '#86efac', 3, 2.1);
             }
-            this._checkCombatHit(p, 22, 4.8, 48);
+            const tRange = p.team.tackleEffect === 'shield' ? 27 : 22;
+            this._checkCombatHit(p, tRange, 4.9, 50, 'tackle');
           } else if (p.state === 'punch') {
             p.vx *= 0.82;
             p.vy *= 0.82;
-            if (p.stateTimer > 4) this._checkCombatHit(p, 20, 5.4, 58);
+            if (p.stateTimer > 4) {
+              this._checkCombatHit(p, 23, p.team.punchKnock || 5.6, 60, 'punch');
+            }
           }
           if (p.stateTimer === 0 && p.z === 0) p.state = 'idle';
         } else {
@@ -604,7 +608,7 @@
       const hasBall = this.ball.owner === p;
       const nearAirBall = !this.ball.owner && Math.hypot(this.ball.x - p.x, this.ball.y - p.y) < 28 && Math.abs(this.ball.z - p.z) < 26;
 
-      // Shoot / Bicycle Super Shot / Punch
+      // Shoot / Bicycle Super Shot / Profession Tool Strike
       if (input.shoot) {
         if (hasBall || (p.z > 6 && nearAirBall)) {
           const isAir = p.z > 6;
@@ -612,79 +616,103 @@
           const canSuper = (isAir && meter >= 45) || meter >= 100;
           this._shootBall(p, input.dx, input.dy, canSuper, isAir);
         } else if (p.z === 0) {
-          // Punch / Headbutt opponent! (Goal 3 classic)
           p.state = 'punch';
-          p.stateTimer = 14;
-          p.vx = p.facing * 3.4;
+          p.stateTimer = 15;
+          p.vx = p.facing * 3.5;
           p.vy = input.dy * 1.4;
           this.audio.punch();
         }
       }
 
-      // Pass / Slide Tackle
+      // Pass / Profession Slide Tackle
       if (input.pass) {
         if (hasBall) {
           this._passBall(p, input.dx, input.dy);
         } else if (p.z === 0) {
-          // Slide tackle!
           p.state = 'tackle';
           p.stateTimer = 18;
-          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.7;
+          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.8;
           p.vy = input.dy * 2.2;
           this.audio.kick();
         }
       }
     }
 
-    _checkCombatHit(attacker, range, knockSpeed, stunDuration) {
+    _checkCombatHit(attacker, range, knockSpeed, stunDuration, attackKind = 'punch') {
       for (const target of this.players) {
         if (target.teamIdx === attacker.teamIdx) continue;
         if (target.stunTimer > 0 || target.shockTimer > 0 || target.invulnTimer > 0) continue;
         const dist = Math.hypot(target.x - attacker.x, (target.y - attacker.y) * 1.3);
         if (dist < range && Math.abs(target.z - attacker.z) < 22) {
-          this._knockOutPlayer(target, attacker.facing * knockSpeed * attacker.team.stats.tackle, (target.y - attacker.y) * 0.1, 3.6, stunDuration);
+          const isPunch = attackKind === 'punch';
+          const bloodAmt = isPunch ? (attacker.team.punchBlood || 14) : (attacker.team.tackleBlood || 12);
+          const label = isPunch ? (attacker.team.punchName || '¡POW!') : (attacker.team.tackleName || '¡BARRIDA!');
+          const color = isPunch ? (attacker.team.punchColor || '#facc15') : (attacker.team.tackleColor || '#38bdf8');
+
+          this._knockOutPlayer(
+            target,
+            attacker.facing * knockSpeed * attacker.team.stats.tackle,
+            (target.y - attacker.y) * 0.1,
+            isPunch ? 4.0 : 3.4,
+            stunDuration,
+            { bloodCount: bloodAmt, label, color, dirX: attacker.facing }
+          );
+
+          // Special profession status effects!
+          if ((isPunch && attacker.team.punchShock) || (!isPunch && attacker.team.tackleEffect === 'sparks')) {
+            target.shockTimer = 38;
+            this.audio.lightning();
+          }
+
           if (attacker.teamIdx === 0) this.superA = Math.min(100, this.superA + 12);
           else this.superB = Math.min(100, this.superB + 12);
         }
       }
     }
 
-    _spawnBlood(x, y, z, count = 10) {
-      const shades = ['#dc2626', '#ef4444', '#991b1b', '#b91c1c'];
+    _spawnBlood(x, y, z, count = 14, dirX = 0) {
+      const shades = ['#dc2626', '#ef4444', '#991b1b', '#b91c1c', '#7f1d1d'];
       for (let i = 0; i < count; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 1.0 + Math.random() * 2.8;
+        const spread = dirX !== 0 ? (Math.random() - 0.5) * 1.5 : Math.random() * Math.PI * 2;
+        const baseAng = dirX !== 0 ? (dirX > 0 ? 0 : Math.PI) + spread : spread;
+        const spd = 1.2 + Math.random() * 3.4;
         this.particles.push({
           x,
           y,
           z: z + 4,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd * 0.65,
-          vz: 1.5 + Math.random() * 2.6,
+          vx: Math.cos(baseAng) * spd,
+          vy: Math.sin(baseAng) * spd * 0.65,
+          vz: 1.4 + Math.random() * 3.0,
           color: shades[i % shades.length],
-          size: 2 + (i % 2),
-          life: 20 + Math.floor(Math.random() * 14),
+          size: i % 3 === 0 ? 3 : 2,
+          life: 22 + Math.floor(Math.random() * 16),
           isBlood: true
         });
       }
-      // Leave small pixel blood drops on the turf
-      for (let i = 0; i < 3; i++) {
+      // Rich organic blood pools + satellite drops on the pitch
+      const poolCount = Math.min(4, Math.max(2, Math.floor(count / 5)));
+      for (let i = 0; i < poolCount; i++) {
+        const drops = [];
+        for (let d = 0; d < 3; d++) {
+          drops.push([Math.round((Math.random() - 0.5) * 12), Math.round((Math.random() - 0.5) * 7), 1 + (d % 2)]);
+        }
         this.bloodDecals.push({
-          x: x + (Math.random() - 0.5) * 18,
-          y: y + (Math.random() - 0.5) * 10,
-          w: 2 + Math.floor(Math.random() * 4),
-          h: 2 + Math.floor(Math.random() * 2),
-          life: 480
+          x: x + dirX * (4 + Math.random() * 14) + (Math.random() - 0.5) * 14,
+          y: y + (Math.random() - 0.5) * 12,
+          w: 3 + Math.floor(Math.random() * 5),
+          h: 2 + Math.floor(Math.random() * 3),
+          drops,
+          life: 620
         });
       }
-      if (this.bloodDecals.length > 48) this.bloodDecals.splice(0, this.bloodDecals.length - 48);
+      if (this.bloodDecals.length > 64) this.bloodDecals.splice(0, this.bloodDecals.length - 64);
     }
 
     _spawnHitText(x, y, z, text, color = '#facc15') {
-      this.hitTexts.push({ x, y, z: z + 26, text, color, life: 34 });
+      this.hitTexts.push({ x, y, z: z + 28, text, color, life: 38 });
     }
 
-    _knockOutPlayer(p, vx, vy, vz, duration = 55) {
+    _knockOutPlayer(p, vx, vy, vz, duration = 55, opts = {}) {
       if (this.ball.owner === p) {
         this.ball.owner = null;
         this.ball.vx = vx * 0.65;
@@ -694,16 +722,16 @@
       }
       p.state = 'stun';
       p.stunTimer = duration;
-      p.damageLevel = Math.min(2, (p.damageLevel || 0) + 1);
+      p.damageLevel = Math.min(3, (p.damageLevel || 0) + 1);
       p.vx = vx;
       p.vy = vy;
       p.vz = vz;
       this.audio.hitStun();
-      this._shake(5, 12);
-      this._spawnParticles(p.x, p.y, p.z + 14, '#fef08a', 7, 2.8);
-      this._spawnBlood(p.x, p.y, p.z + 14, 10);
-      const words = ['POW!', 'CRACK!', 'BAM!', 'SMASH!'];
-      this._spawnHitText(p.x, p.y, p.z, words[Math.floor(Math.random() * words.length)], '#facc15');
+      this._shake(6, 13);
+      this._spawnParticles(p.x, p.y, p.z + 16, opts.color || '#fef08a', 8, 3.0);
+      this._spawnBlood(p.x, p.y, p.z + 15, opts.bloodCount || 14, opts.dirX || Math.sign(vx));
+      const fallback = ['¡POW!', '¡CRACK!', '¡BAM!', '¡SMASH!'];
+      this._spawnHitText(p.x, p.y, p.z, opts.label || fallback[Math.floor(Math.random() * fallback.length)], opts.color || '#facc15');
     }
 
     _passBall(p, dx, dy) {
@@ -961,26 +989,41 @@
         return;
       }
 
-      // Super shot special trajectories!
+      // Profession Super Shot special trajectories!
       if (b.superType) {
         b.superTimer--;
         b.curvePhase += 0.25;
-        if (b.superType === 'banana') {
-          b.vy += Math.sin(b.curvePhase * 0.55) * 0.48 * b.curveDir;
-        } else if (b.superType === 'piranha') {
-          b.vy = Math.sin(b.curvePhase * 1.4) * 3.6;
-          if (b.z < 12) b.vz = 0.6;
-        } else if (b.superType === 'drill') {
-          b.vx *= 1.012;
+        if (b.superType === 'firehose') {
+          if (this.frame % 2 === 0) {
+            this._spawnParticles(b.x, b.y, b.z, '#ff5a00', 2, 1.8);
+            this._spawnParticles(b.x, b.y, b.z, '#38bdf8', 1, 1.5);
+          }
+        } else if (b.superType === 'syringe') {
+          // Precision dart with slight toxic wave
+          b.vx *= 1.01;
           b.z = Math.max(10, b.z);
           b.vz = 0;
-        } else if (b.superType === 'fire') {
-          if (this.frame % 2 === 0) this._spawnParticles(b.x, b.y, b.z, '#ff6b00', 2, 1.5);
-        } else if (b.superType === 'lightning') {
-          if (this.frame % 2 === 0) this._spawnParticles(b.x, b.y, b.z, '#38bdf8', 2, 2.2);
+          if (this.frame % 2 === 0) this._spawnParticles(b.x, b.y, b.z, '#4ade80', 2, 1.4);
+        } else if (b.superType === 'jackhammer') {
+          // Piercing heavy concrete drill!
+          b.vx *= 1.015;
+          b.z = Math.max(10, b.z);
+          b.vz = 0;
+          if (this.frame % 2 === 0) this._spawnParticles(b.x, b.y, b.z, '#cbd5e1', 2, 2.0);
+        } else if (b.superType === 'pizza') {
+          // Wild zig-zag flaming sawblade!
+          b.vy = Math.sin(b.curvePhase * 1.3) * 3.5;
+          if (b.z < 12) b.vz = 0.6;
+          if (this.frame % 2 === 0) this._spawnParticles(b.x, b.y, b.z, '#f59e0b', 2, 1.6);
+        } else if (b.superType === 'siren') {
+          // Sweeping tactical curve + flashing siren sparks!
+          b.vy += Math.sin(b.curvePhase * 0.65) * 0.5 * b.curveDir;
+          if (this.frame % 2 === 0) {
+            this._spawnParticles(b.x, b.y, b.z, (this.frame >> 2) % 2 === 0 ? '#ef4444' : '#3b82f6', 2, 1.6);
+          }
+        } else if (b.superType === 'voltage' || b.superType === 'lightning') {
+          if (this.frame % 2 === 0) this._spawnParticles(b.x, b.y, b.z, '#38bdf8', 2, 2.4);
           b.vy += (Math.random() - 0.5) * 1.1;
-        } else if (b.superType === 'phantom') {
-          if (this.frame % 4 === 0) this._spawnParticles(b.x, b.y, b.z, '#c084fc', 1, 1.0);
         }
 
         if (b.superTimer <= 0 || Math.hypot(b.vx, b.vy) < 3.2) {
@@ -1077,24 +1120,31 @@
           if (b.superType && b.superOwnerTeam !== p.teamIdx) {
             const gkSaveChance = p.role === 'gk' ? (this.difficulty === 'hard' ? 0.32 : 0.18) : 0;
             if (Math.random() < gkSaveChance) {
-              // Heroic GK deflection, still knocked back!
               b.vx = -b.vx * 0.55;
               b.vy = (Math.random() - 0.5) * 4;
               b.vz = 4.2;
               b.superType = null;
               b.pickupCooldown = 14;
-              this._knockOutPlayer(p, Math.sign(-b.vx) * -3.5, 0, 2.5, 32);
+              this._knockOutPlayer(p, Math.sign(-b.vx) * -3.5, 0, 2.5, 32, { bloodCount: 10, label: '¡ATAJADÓN!', color: '#38bdf8' });
               this._showBanner('¡ATAJADÓN!', p.name, '#38bdf8', 50);
               return;
             } else {
-              // Classic Goal 3: Super shot knocks player/GK flying backward!
               const dir = Math.sign(b.vx) || 1;
-              this._knockOutPlayer(p, dir * 6.4, (Math.random() - 0.5) * 2.5, 4.8, 65);
-              if (b.superType === 'lightning') {
-                p.shockTimer = 45;
+              const isElectric = b.superType === 'voltage' || b.superType === 'lightning';
+              const stunLen = b.superType === 'syringe' ? 90 : 68;
+              const bloodAmt = (b.superType === 'pizza' || b.superType === 'syringe') ? 26 : 18;
+              this._knockOutPlayer(p, dir * 6.8, (Math.random() - 0.5) * 2.5, 5.0, stunLen, {
+                bloodCount: bloodAmt,
+                label: isElectric ? '¡10.000V!' : (b.superType === 'syringe' ? '¡SEDADO!' : '¡BRUTAL!'),
+                color: isElectric ? '#38bdf8' : '#ef4444',
+                dirX: dir
+              });
+              if (isElectric) {
+                p.shockTimer = 48;
+                this.audio.lightning();
               }
-              // Drill & Fire pierce right through!
-              if (b.superType !== 'drill' && b.superType !== 'fire') {
+              // Jackhammer & Firehose pierce right through!
+              if (b.superType !== 'jackhammer' && b.superType !== 'firehose') {
                 b.vx *= 0.85;
               }
               b.pickupCooldown = 8;

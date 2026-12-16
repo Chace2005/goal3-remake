@@ -51,14 +51,14 @@ En GitHub, andá a **Settings → Pages → Source: Deploy from a branch (`main`
 
 ---
 
-## 🌍 Selecciones y Supertiros incluidos
+## 👷 Profesiones, Herramientas y Supertiros incluidos
 
-- 🇯🇵 **Japón (Nekketsu):** *Tiro Dragón de Fuego* (atraviesa rivales en llamas)
-- 🇵🇾 **Paraguay (Albirroja):** *Tiro Rayo Guaraní* (electrocuta a quien intente atajarlo)
-- 🇧🇷 **Brasil (Canarinha):** *Tiro Piraña* (zig-zag mordedor)
-- 🇦🇷 **Argentina (Albiceleste):** *Tiro Banana* (curva pronunciada)
-- 🇩🇪 **Alemania (Panzer):** *Tiro Taladro* (perfora defensas y arqueros a máxima velocidad)
-- 🇮🇹 **Italia (Azzurra):** *Tiro Fantasma* (parpadea invisible en trayectoria)
+- 👨‍🚒 **Bomberos (Escuadrón Fuego):** Supertiro *Hidrante Infernal* · Golpe *¡Hachazo!* · Barrida *Espuma*
+- 👨‍⚕️ **Médicos (Bisturí FC):** Supertiro *Jeringa Tóxica* (seda extra largo) · Golpe *¡Desfibrilador!* (electrocuta) · Barrida *Corte Bisturí* (sangrado intenso)
+- 👷 **Albañiles (Mezcladora FC):** Supertiro *Taladro Hormigón* (perfora defensas) · Golpe *¡Mazazo!* (empuje brutal) · Barrida *Cemento*
+- 👨‍🍳 **Chefs (Sartén FC):** Supertiro *Pizza Sierra* (zig-zag cortante) · Golpe *¡Sartenazo!* · Barrida *Aceite Hirviendo*
+- 👮 **Policías (Patrulla FC):** Supertiro *Sirena Táctica* (curva + balizas) · Golpe *¡Porrazo!* · Barrida *Escudo Antidisturbios* (mayor alcance)
+- ⚡ **Electricistas (Alto Voltaje):** Supertiro *10.000 Voltios* (electrocuta) · Golpe *¡Llavazo!* (chispazo) · Barrida *Cortocircuito*
 
 ## 🌪️ Estadios y Climas
 - **Estadio Nekketsu:** Césped rápido clásico.

@@ -281,11 +281,23 @@
 
     renderBloodDecals(ctx, decals) {
       for (const d of decals) {
-        const alpha = Math.min(0.85, d.life / 120);
-        ctx.fillStyle = `rgba(185, 28, 28, ${alpha})`;
-        ctx.fillRect(Math.round(d.x), Math.round(d.y), d.w, d.h);
+        const alpha = Math.min(0.92, d.life / 140);
+        const x = Math.round(d.x);
+        const y = Math.round(d.y);
+        // Outer bright crimson splatter
+        ctx.fillStyle = `rgba(220, 38, 38, ${alpha})`;
+        ctx.fillRect(x - 1, y, d.w + 2, d.h);
+        ctx.fillRect(x, y - 1, d.w, d.h + 2);
+        // Deep dark blood core
         ctx.fillStyle = `rgba(127, 29, 29, ${alpha})`;
-        ctx.fillRect(Math.round(d.x + 1), Math.round(d.y + 1), Math.max(1, d.w - 2), Math.max(1, d.h - 1));
+        ctx.fillRect(x, y, Math.max(2, d.w - 1), Math.max(1, d.h));
+        // Satellite micro-drops
+        if (d.drops) {
+          ctx.fillStyle = `rgba(185, 28, 28, ${alpha})`;
+          for (const dr of d.drops) {
+            ctx.fillRect(x + dr[0], y + dr[1], dr[2], dr[2]);
+          }
+        }
       }
     }
 
@@ -408,6 +420,221 @@
       ctx.stroke();
     }
 
+    _drawProfessionTorso(ctx, p, bobY, jersey) {
+      const prof = p.team.profession;
+      // Base torso outline + jersey fill
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-8, -22 - bobY, 16, 12);
+      ctx.fillStyle = jersey;
+      ctx.fillRect(-7, -21 - bobY, 14, 10);
+      // Side & bottom depth shading
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(-7, -13 - bobY, 14, 2);
+      ctx.fillRect(-7, -21 - bobY, 2, 10);
+
+      if (prof === 'firefighter') {
+        // Reflective yellow/silver safety stripes
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-7, -15 - bobY, 14, 2);
+        ctx.fillRect(-7, -19 - bobY, 14, 1);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-1, -21 - bobY, 2, 10);
+      } else if (prof === 'doctor') {
+        // White lab coat + red cross + stethoscope
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(-2, -21 - bobY, 4, 10); // blue scrubs under open coat
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(2, -18 - bobY, 4, 2);
+        ctx.fillRect(3, -19 - bobY, 2, 4);
+        // Stethoscope around neck
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-4, -21 - bobY, 8, 2);
+        ctx.fillRect(-4, -19 - bobY, 1, 4);
+        ctx.fillRect(3, -19 - bobY, 1, 3);
+      } else if (prof === 'builder') {
+        // High-vis vest + denim overall straps
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-7, -15 - bobY, 14, 2);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(-5, -21 - bobY, 2, 10);
+        ctx.fillRect(3, -21 - bobY, 2, 10);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-5, -17 - bobY, 2, 2); // brass buckle
+        ctx.fillRect(3, -17 - bobY, 2, 2);
+      } else if (prof === 'chef') {
+        // Double-breasted white chef coat + buttons + red neckerchief
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-4, -21 - bobY, 8, 2);
+        ctx.fillRect(0, -19 - bobY, 3, 2);
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(-2, -18 - bobY, 1, 1);
+        ctx.fillRect(-2, -15 - bobY, 1, 1);
+        ctx.fillRect(2, -18 - bobY, 1, 1);
+        ctx.fillRect(2, -15 - bobY, 1, 1);
+      } else if (prof === 'police') {
+        // Police navy shirt + tie + gold badge + tactical belt
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-1, -20 - bobY, 2, 7); // tie
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(2, -19 - bobY, 3, 3); // gold badge
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(-7, -13 - bobY, 14, 2); // utility belt
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-1, -13 - bobY, 3, 2); // buckle
+      } else if (prof === 'electrician') {
+        // Blue coveralls + lightning chest emblem + tool belt
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(1, -19 - bobY, 3, 2);
+        ctx.fillRect(0, -17 - bobY, 3, 2);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-7, -13 - bobY, 14, 2); // leather tool belt
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(-5, -13 - bobY, 2, 3); // hanging pliers
+      }
+
+      // Blood splatters on uniform when heavily damaged!
+      if (p.damageLevel >= 2) {
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(-3, -18 - bobY, 3, 2);
+        ctx.fillRect(2, -15 - bobY, 2, 3);
+      }
+      if (p.damageLevel >= 3) {
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-5, -16 - bobY, 4, 3);
+        ctx.fillRect(0, -19 - bobY, 3, 4);
+      }
+    }
+
+    _drawProfessionHeadgear(ctx, p, bobY, frame) {
+      const prof = p.team.profession;
+      if (prof === 'firefighter') {
+        // Red firefighter helmet with brim & gold badge
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-10, -37 - bobY, 20, 7);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-8, -37 - bobY, 16, 5);
+        ctx.fillRect(-10, -33 - bobY, 20, 2); // brim
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(1, -36 - bobY, 4, 3); // front shield
+      } else if (prof === 'doctor') {
+        // Surgical cap + head mirror reflector
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-8, -36 - bobY, 16, 5);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-7, -35 - bobY, 14, 4);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(2, -35 - bobY, 5, 4); // silver mirror
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(3, -34 - bobY, 2, 2);
+      } else if (prof === 'builder') {
+        // Yellow hard hat with ribbed top & brim
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-9, -37 - bobY, 19, 6);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-7, -36 - bobY, 14, 4);
+        ctx.fillRect(-8, -33 - bobY, 18, 2); // forward brim
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-2, -37 - bobY, 4, 4); // top ridge
+      } else if (prof === 'chef') {
+        // Tall puffy pleated white chef toque!
+        const wobble = Math.round(Math.sin(frame * 0.25 + p.x * 0.1) * 1);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-8 + wobble, -43 - bobY, 16, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-7 + wobble, -42 - bobY, 14, 10);
+        ctx.fillRect(-9 + wobble, -40 - bobY, 18, 5); // puff sides
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-4 + wobble, -41 - bobY, 1, 7);
+        ctx.fillRect(0 + wobble, -41 - bobY, 1, 7);
+        ctx.fillRect(4 + wobble, -41 - bobY, 1, 7);
+      } else if (prof === 'police') {
+        // Peaked police cap with gold star & shiny visor
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-9, -37 - bobY, 19, 6);
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(-8, -36 - bobY, 15, 4);
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(2, -33 - bobY, 8, 2); // shiny visor
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(1, -35 - bobY, 3, 2); // gold star
+      } else if (prof === 'electrician') {
+        // Cap + yellow safety goggles perched on forehead
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-8, -36 - bobY, 17, 5);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(-7, -35 - bobY, 14, 3);
+        ctx.fillRect(3, -33 - bobY, 6, 2); // cap bill
+        // Safety goggles
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-2, -33 - bobY, 9, 3);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(-1, -32 - bobY, 3, 2);
+        ctx.fillRect(3, -32 - bobY, 3, 2);
+      }
+    }
+
+    _drawProfessionTool(ctx, p, bobY, frame) {
+      const tool = p.team.punchTool;
+      if (tool === 'axe') {
+        // Firefighter red/silver axe swing!
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(7, -23 - bobY, 12, 3); // wooden handle
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(15, -27 - bobY, 5, 9); // axe head
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(19, -27 - bobY, 2, 9); // sharp blade
+        ctx.strokeStyle = 'rgba(239,68,68,0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(10, -18 - bobY, 12, -1.1, 0.7); ctx.stroke();
+      } else if (tool === 'defib') {
+        // Crackling defibrillator paddles!
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(9, -23 - bobY, 6, 4);
+        ctx.fillRect(9, -17 - bobY, 6, 4);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(14, -22 - bobY, 4, 9);
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(16, -23 - bobY);
+        ctx.lineTo(20, -19 - bobY + (frame % 3));
+        ctx.lineTo(16, -15 - bobY);
+        ctx.stroke();
+      } else if (tool === 'hammer') {
+        // Massive construction sledgehammer!
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(7, -21 - bobY, 12, 3);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(15, -26 - bobY, 7, 12);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(16, -25 - bobY, 5, 3);
+      } else if (tool === 'pan') {
+        // Heavy cast-iron frying pan!
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(7, -20 - bobY, 7, 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(17, -19 - bobY, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#475569';
+        ctx.beginPath(); ctx.arc(17, -19 - bobY, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(22, -23 - bobY, 2, 2);
+        ctx.fillRect(23, -17 - bobY, 2, 2);
+      } else if (tool === 'baton') {
+        // Police nightstick / tonfa!
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(7, -21 - bobY, 14, 3);
+        ctx.fillStyle = '#60a5fa';
+        ctx.fillRect(17, -22 - bobY, 4, 5);
+      } else if (tool === 'wrench') {
+        // Giant steel monkey wrench!
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(7, -21 - bobY, 12, 3);
+        ctx.fillRect(16, -24 - bobY, 5, 9);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(19, -21 - bobY, 3, 3); // wrench jaw gap
+      }
+    }
+
     renderPlayer(ctx, game, p) {
       const x = Math.round(p.x);
       const y = Math.round(p.y);
@@ -416,26 +643,26 @@
 
       // Ground shadow (scales slightly with jump height)
       const shadowScale = Math.max(0.5, 1 - z / 90);
-      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.beginPath();
-      ctx.ellipse(x, y + 2, 10 * shadowScale, 4.2 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 2, 11 * shadowScale, 4.4 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Controlled indicator + player name tag
+      // Controlled indicator arrow
       if (p.controlled) {
         const bob = Math.sin(frame * 0.22) * 2;
         ctx.fillStyle = '#0f172a';
         ctx.beginPath();
-        ctx.moveTo(x, y - z - 36 + bob);
-        ctx.lineTo(x - 6, y - z - 44 + bob);
-        ctx.lineTo(x + 6, y - z - 44 + bob);
+        ctx.moveTo(x, y - z - 41 + bob);
+        ctx.lineTo(x - 6, y - z - 49 + bob);
+        ctx.lineTo(x + 6, y - z - 49 + bob);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = p.teamIdx === 0 ? '#facc15' : '#38bdf8';
         ctx.beginPath();
-        ctx.moveTo(x, y - z - 38 + bob);
-        ctx.lineTo(x - 4, y - z - 43 + bob);
-        ctx.lineTo(x + 4, y - z - 43 + bob);
+        ctx.moveTo(x, y - z - 43 + bob);
+        ctx.lineTo(x - 4, y - z - 48 + bob);
+        ctx.lineTo(x + 4, y - z - 48 + bob);
         ctx.closePath();
         ctx.fill();
       }
@@ -446,35 +673,35 @@
       // Electric shock skeleton flash!
       if (p.shockTimer > 0 && (frame >> 1) % 2 === 0) {
         ctx.fillStyle = '#020617';
-        ctx.fillRect(-8, -32, 16, 30);
+        ctx.fillRect(-8, -33, 16, 31);
         ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(-5, -30, 10, 10); // skull
+        ctx.fillRect(-5, -31, 10, 10);
         ctx.fillStyle = '#020617';
-        ctx.fillRect(-3, -27, 2, 3);
-        ctx.fillRect(1, -27, 2, 3);
-        ctx.fillRect(-2, -22, 4, 2);
+        ctx.fillRect(-3, -28, 2, 3);
+        ctx.fillRect(1, -28, 2, 3);
+        ctx.fillRect(-2, -23, 4, 2);
         ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(-1, -19, 2, 12); // spine
-        ctx.fillRect(-5, -17, 10, 2);
-        ctx.fillRect(-5, -14, 10, 2);
-        ctx.fillRect(-4, -11, 8, 2);
+        ctx.fillRect(-1, -20, 2, 13);
+        ctx.fillRect(-5, -18, 10, 2);
+        ctx.fillRect(-5, -15, 10, 2);
+        ctx.fillRect(-4, -12, 8, 2);
         ctx.fillRect(-4, -7, 2, 6);
         ctx.fillRect(2, -7, 2, 6);
         ctx.restore();
         return;
       }
 
-      // Dynamic body tilt & pose rotations
+      // Dynamic pose rotations
       if (p.state === 'bicycle') {
         ctx.rotate(p.facing * (-1.9 - Math.sin(p.stateTimer * 0.25) * 0.4));
       } else if (p.stunTimer > 0) {
         ctx.rotate(p.facing * -1.45);
       } else if (p.state === 'tackle') {
-        ctx.rotate(p.facing * 1.05);
+        ctx.rotate(p.facing * 1.02);
       } else if (p.state === 'dive') {
         ctx.rotate(p.facing * 1.15);
       } else if (p.state === 'run') {
-        ctx.rotate(p.facing * 0.08);
+        ctx.rotate(p.facing * 0.09);
       }
 
       ctx.scale(p.facing, 1);
@@ -482,124 +709,117 @@
       const isMoving = p.state === 'run';
       const stride = isMoving ? Math.sin(p.animTimer * 1.15) : 0;
       const legSwing = Math.round(stride * 5);
-      const bobY = isMoving ? Math.abs(Math.round(Math.cos(p.animTimer * 1.15) * 1.5)) : (p.state === 'idle' ? Math.round(Math.sin(frame * 0.1) * 0.6) : 0);
+      const bobY = isMoving ? Math.abs(Math.round(Math.cos(p.animTimer * 1.15) * 1.6)) : (p.state === 'idle' ? Math.round(Math.sin(frame * 0.1) * 0.6) : 0);
       const jersey = p.role === 'gk' ? p.team.gkColor : p.team.jersey;
 
-      // Back arm (swinging opposite to front leg)
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(-9 - Math.round(stride * 3), -19 - bobY, 4, 8);
+      // Back arm
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-10 - Math.round(stride * 3), -20 - bobY, 4, 9);
+      ctx.fillStyle = jersey;
+      ctx.fillRect(-9 - Math.round(stride * 3), -19 - bobY, 2, 4);
       ctx.fillStyle = p.team.skin;
-      ctx.fillRect(-8 - Math.round(stride * 3), -18 - bobY, 2, 6);
+      ctx.fillRect(-9 - Math.round(stride * 3), -15 - bobY, 2, 3);
 
-      // Legs: Skin + High Socks + Cleats with studs
+      // Detailed Legs + Socks + Work Boots / Cleats
       const drawLeg = (lx, lift) => {
-        // Thigh/calf
-        ctx.fillStyle = '#111827';
+        ctx.fillStyle = '#0f172a';
         ctx.fillRect(lx - 1, -8 - lift, 5, 8);
         ctx.fillStyle = p.team.skin;
         ctx.fillRect(lx, -8 - lift, 3, 3);
-        // White sock + team stripe
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(lx, -5 - lift, 3, 3);
         ctx.fillStyle = jersey;
         ctx.fillRect(lx, -5 - lift, 3, 1);
-        // Cleat
-        ctx.fillStyle = '#111827';
+        ctx.fillStyle = '#0f172a';
         ctx.fillRect(lx - 1, -2 - lift, 6, 3);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(lx + 1, -2 - lift, 2, 1);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(lx + 2, -2 - lift, 2, 1);
       };
 
       const kickExt = p.state === 'kick' ? 6 : 0;
       drawLeg(-4 - legSwing, Math.max(0, -legSwing > 1 ? 2 : 0));
       drawLeg(1 + legSwing + kickExt, Math.max(0, legSwing > 1 ? 2 : (kickExt ? 3 : 0)));
 
-      // Shorts with outline & side trim
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(-6, -12 - bobY, 12, 6);
+      // Shorts / Work pants
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-7, -12 - bobY, 14, 6);
       ctx.fillStyle = p.team.shorts;
-      ctx.fillRect(-5, -11 - bobY, 10, 4);
+      ctx.fillRect(-6, -11 - bobY, 12, 4);
       ctx.fillStyle = p.team.jerseyAccent;
-      ctx.fillRect(-5, -11 - bobY, 2, 4);
+      ctx.fillRect(-6, -11 - bobY, 2, 4);
 
-      // Torso / Jersey with shading, collar & vertical stripe
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(-7, -21 - bobY, 14, 11);
-      ctx.fillStyle = jersey;
-      ctx.fillRect(-6, -20 - bobY, 12, 9);
-      // Darker right/bottom shading
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
-      ctx.fillRect(-6, -13 - bobY, 12, 2);
-      ctx.fillRect(-6, -20 - bobY, 2, 9);
-      // Center accent stripe
-      ctx.fillStyle = p.team.jerseyAccent;
-      ctx.fillRect(-1, -20 - bobY, 3, 9);
-      // Collar
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(-2, -21 - bobY, 5, 2);
+      // Profession Torso Uniform!
+      this._drawProfessionTorso(ctx, p, bobY, jersey);
 
-      // Front Arm (punch / celebrate / GK gloves / run)
+      // Front Arm + Profession Tool on Punch / Tackle!
       if (p.state === 'punch') {
-        // Extended punch with speed lines!
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(4, -20 - bobY, 11, 5);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(4, -21 - bobY, 8, 5);
         ctx.fillStyle = p.team.skin;
-        ctx.fillRect(5, -19 - bobY, 9, 3);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(14, -21 - bobY, 3, 7);
+        ctx.fillRect(5, -20 - bobY, 6, 3);
+        this._drawProfessionTool(ctx, p, bobY, frame);
+      } else if (p.state === 'tackle') {
+        // Special tackle props!
+        if (p.team.tackleEffect === 'shield') {
+          ctx.fillStyle = 'rgba(147, 197, 253, 0.72)';
+          ctx.fillRect(6, -24 - bobY, 5, 16);
+          ctx.strokeStyle = '#1e3a8a';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(6, -24 - bobY, 5, 16);
+        } else if (p.team.tackleEffect === 'scalpel') {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(7, -19 - bobY, 11, 2);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(15, -19 - bobY, 3, 2);
+        }
       } else if (p.state === 'celebrate') {
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(-9, -27 - bobY, 4, 9);
-        ctx.fillRect(5, -27 - bobY, 4, 9);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-10, -28 - bobY, 4, 9);
+        ctx.fillRect(6, -28 - bobY, 4, 9);
         ctx.fillStyle = p.team.skin;
-        ctx.fillRect(-8, -26 - bobY, 2, 7);
-        ctx.fillRect(6, -26 - bobY, 2, 7);
+        ctx.fillRect(-9, -27 - bobY, 2, 7);
+        ctx.fillRect(7, -27 - bobY, 2, 7);
       } else {
         const armSwing = Math.round(stride * 3);
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(4 + armSwing, -19 - bobY, 4, 8);
-        ctx.fillStyle = p.team.skin;
-        ctx.fillRect(5 + armSwing, -18 - bobY, 2, 6);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(5 + armSwing, -20 - bobY, 4, 9);
+        ctx.fillStyle = jersey;
+        ctx.fillRect(6 + armSwing, -19 - bobY, 2, 4);
+        ctx.fillStyle = p.team.profession === 'electrician' ? '#facc15' : p.team.skin;
+        ctx.fillRect(6 + armSwing, -15 - bobY, 2, 3);
         if (p.role === 'gk') {
-          // Goalkeeper gloves!
           ctx.fillStyle = '#f8fafc';
-          ctx.fillRect(4 + armSwing, -14 - bobY, 4, 4);
+          ctx.fillRect(5 + armSwing, -15 - bobY, 4, 4);
         }
       }
 
-      // Kunio-kun Detailed Big Head (16-bit shading)
-      ctx.fillStyle = '#111827';
+      // Detailed Big Head (ears, nose, shading)
+      ctx.fillStyle = '#0f172a';
       ctx.fillRect(-8, -33 - bobY, 16, 13);
       ctx.fillStyle = p.team.skin;
       ctx.fillRect(-7, -32 - bobY, 14, 11);
-      // Cheek / jaw shadow
+      // Ear
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-9, -28 - bobY, 2, 4);
+      ctx.fillStyle = p.team.skin;
+      ctx.fillRect(-8, -27 - bobY, 1, 2);
+      // Cheek/jaw shadow
       ctx.fillStyle = 'rgba(120, 53, 15, 0.16)';
       ctx.fillRect(-7, -23 - bobY, 14, 2);
       ctx.fillRect(-7, -32 - bobY, 3, 11);
-
-      // Spiky / Styled Hair
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(-8, -35 - bobY, 16, 5);
+      // Sideburn hair
       ctx.fillStyle = p.team.hair;
-      ctx.fillRect(-7, -34 - bobY, 14, 4);
-      ctx.fillRect(-8, -31 - bobY, 4, 5); // sideburn
-      ctx.fillRect(3, -35 - bobY, 4, 2); // Kunio front spike!
-      ctx.fillRect(-3, -36 - bobY, 4, 2);
+      ctx.fillRect(-7, -32 - bobY, 3, 5);
 
-      // Headband + trailing ribbons waving behind head!
-      ctx.fillStyle = p.team.headband;
-      ctx.fillRect(-7, -30 - bobY, 14, 2);
-      const ribbonWave = Math.round(Math.sin(frame * 0.35 + p.x * 0.1) * 2);
-      ctx.fillRect(-11, -30 - bobY + ribbonWave, 4, 2);
-      ctx.fillRect(-13, -29 - bobY + ribbonWave, 3, 1);
+      // Profession Headgear (helmet, chef hat, police cap, etc.)
+      this._drawProfessionHeadgear(ctx, p, bobY, frame);
 
-      // Expressive Kunio-kun Face + Bruises/Blood when injured!
+      // Expressive Face!
       if (p.stunTimer > 0) {
-        // Huge popped O_O eyes + open screaming mouth
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(-1, -28 - bobY, 4, 4);
         ctx.fillRect(4, -28 - bobY, 3, 4);
-        ctx.fillStyle = '#111827';
+        ctx.fillStyle = '#0f172a';
         ctx.fillRect(1, -27 - bobY, 1, 2);
         ctx.fillRect(5, -27 - bobY, 1, 2);
         ctx.fillStyle = '#991b1b';
@@ -607,41 +827,57 @@
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(1, -23 - bobY, 3, 1);
       } else if (p.state === 'celebrate') {
-        ctx.fillStyle = '#111827';
+        ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, -27 - bobY, 2, 2);
         ctx.fillRect(4, -27 - bobY, 2, 2);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, -23 - bobY, 5, 2);
       } else {
-        // Determined anime/Kunio eyes + fierce brows
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, -27 - bobY, 3, 2);
         ctx.fillRect(4, -27 - bobY, 3, 2);
-        ctx.fillStyle = '#111827';
+        ctx.fillStyle = '#0f172a';
         ctx.fillRect(1, -27 - bobY, 2, 2);
         ctx.fillRect(5, -27 - bobY, 2, 2);
         ctx.fillRect(-1, -28 - bobY, 4, 1);
         ctx.fillRect(4, -28 - bobY, 4, 1);
-        // Gritted mouth
-        ctx.fillRect(2, -23 - bobY, 3, 1);
-      }
-
-      // Battle damage: bruise / nosebleed / bandage if recently hit!
-      if (p.damageLevel > 0) {
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(3, -24 - bobY, 1, 3); // trickle of blood
-        if (p.damageLevel >= 2) {
-          // Purple bruise + white cross bandage on cheek
-          ctx.fillStyle = 'rgba(107, 33, 168, 0.55)';
-          ctx.fillRect(-3, -26 - bobY, 3, 2);
-          ctx.fillStyle = '#fef2f2';
-          ctx.fillRect(-4, -24 - bobY, 3, 2);
+        // Mustache for builder/chef/police!
+        if (p.team.profession === 'builder' || p.team.profession === 'chef' || p.team.profession === 'police') {
+          ctx.fillStyle = p.team.hair;
+          ctx.fillRect(1, -24 - bobY, 5, 2);
+        } else if (p.team.profession === 'doctor') {
+          // Surgical mask!
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillRect(-1, -24 - bobY, 8, 3);
+        } else {
+          ctx.fillRect(2, -23 - bobY, 3, 1);
         }
       }
 
-      // Kick motion arc slash!
+      // 3-Tier Battle Damage & Bleeding on Face!
+      if (p.damageLevel >= 1) {
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(3, -24 - bobY, 1, 3); // nosebleed trickle
+      }
+      if (p.damageLevel >= 2) {
+        ctx.fillStyle = 'rgba(107, 33, 168, 0.65)';
+        ctx.fillRect(-2, -27 - bobY, 4, 3); // black eye
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-4, -30 - bobY, 2, 4); // forehead cut bleeding
+        ctx.fillStyle = '#fef2f2';
+        ctx.fillRect(-5, -24 - bobY, 3, 2); // cheek bandage
+      }
+      if (p.damageLevel >= 3) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(1, -30 - bobY, 2, 5); // heavy forehead bleed
+        ctx.fillRect(-4, -24 - bobY, 1, 2); // bloody bandage spot
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(2, -22 - bobY, 3, 2); // split lip
+      }
+
+      // Kick motion arc slash
       if (p.state === 'kick' || p.state === 'bicycle') {
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(4, -10, 13, -0.7, 0.9);
@@ -650,15 +886,15 @@
 
       ctx.restore();
 
-      // Spinning stun stars & impact comic ring above head
+      // Spinning stun stars above head
       if (p.stunTimer > 0) {
         for (let i = 0; i < 3; i++) {
           const ang = frame * 0.22 + (i * Math.PI * 2) / 3;
           const sx = x + Math.cos(ang) * 11;
-          const sy = y - z - 27 + Math.sin(ang) * 4;
-          ctx.fillStyle = '#111827';
+          const sy = y - z - 30 + Math.sin(ang) * 4;
+          ctx.fillStyle = '#0f172a';
           ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 5, 5);
-          ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#fef08a';
+          ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#ef4444';
           ctx.fillRect(Math.round(sx), Math.round(sy), 3, 3);
         }
       }
@@ -675,131 +911,114 @@
         const tr = b.trail[i];
         const ratio = (i + 1) / (b.trail.length + 1);
         const r = Math.max(2, Math.round(ratio * 7));
-        if (tr.type === 'fire') ctx.fillStyle = ratio > 0.6 ? `rgba(254, 240, 138, ${ratio})` : `rgba(234, 88, 12, ${ratio})`;
-        else if (tr.type === 'lightning') ctx.fillStyle = `rgba(56, 189, 248, ${ratio})`;
-        else if (tr.type === 'piranha') ctx.fillStyle = `rgba(34, 197, 94, ${ratio * 0.85})`;
-        else if (tr.type === 'banana') ctx.fillStyle = `rgba(250, 204, 21, ${ratio * 0.85})`;
-        else if (tr.type === 'phantom') ctx.fillStyle = `rgba(192, 132, 252, ${ratio * 0.85})`;
-        else if (tr.type === 'drill') ctx.fillStyle = `rgba(226, 232, 240, ${ratio * 0.8})`;
+        if (tr.type === 'firehose') ctx.fillStyle = i % 2 === 0 ? `rgba(255, 90, 0, ${ratio})` : `rgba(56, 189, 248, ${ratio})`;
+        else if (tr.type === 'syringe') ctx.fillStyle = `rgba(74, 222, 128, ${ratio})`;
+        else if (tr.type === 'jackhammer') ctx.fillStyle = `rgba(203, 213, 225, ${ratio * 0.85})`;
+        else if (tr.type === 'pizza') ctx.fillStyle = `rgba(245, 158, 11, ${ratio})`;
+        else if (tr.type === 'siren') ctx.fillStyle = i % 2 === 0 ? `rgba(239, 68, 68, ${ratio})` : `rgba(59, 130, 246, ${ratio})`;
+        else if (tr.type === 'voltage' || tr.type === 'lightning') ctx.fillStyle = `rgba(56, 189, 248, ${ratio})`;
         else ctx.fillStyle = `rgba(255, 255, 255, ${ratio * 0.35})`;
         ctx.fillRect(Math.round(tr.x - r / 2), Math.round(tr.y - tr.z - 6 - r / 2), r, r);
       }
 
-      // Ground shadow (scales with height)
+      // Ground shadow
       const sh = Math.max(0.45, 1 - z / 95);
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.beginPath();
       ctx.ellipse(x, y + 2, 6 * sh, 3 * sh, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Phantom flicker
-      if (b.superType === 'phantom' && (frame >> 2) % 2 === 0) {
-        // Subtle ghostly outline even when invisible
-        ctx.strokeStyle = 'rgba(192, 132, 252, 0.35)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(x, y - z - 6, 7, 0, Math.PI * 2);
-        ctx.stroke();
-        return;
-      }
-
       const by = y - z - 6;
 
-      if (b.superType === 'banana') {
-        ctx.save();
-        ctx.translate(x, by);
-        ctx.rotate(b.spin * 0.45);
-        ctx.fillStyle = '#713f12';
-        ctx.fillRect(-9, -4, 18, 7);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(-8, -3, 16, 5);
-        ctx.fillRect(-5, -6, 10, 3);
-        ctx.fillStyle = '#fef9c3';
-        ctx.fillRect(-4, -5, 8, 2);
-        ctx.restore();
-      } else if (b.superType === 'piranha') {
-        ctx.save();
-        ctx.translate(x, by);
-        ctx.scale(b.vx >= 0 ? 1 : -1, 1);
-        const chomp = (frame >> 2) % 2 === 0 ? 2 : 0;
-        // Body
-        ctx.fillStyle = '#052e16';
-        ctx.fillRect(-10, -7, 19, 14);
-        ctx.fillStyle = '#16a34a';
-        ctx.fillRect(-9, -6, 17, 8);
-        ctx.fillStyle = '#dc2626';
-        ctx.fillRect(-6, 1, 13, 5);
-        // Snapping jaw & white teeth
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(3, -1, 2, 2 + chomp);
-        ctx.fillRect(6, -1, 2, 2 + chomp);
-        // Fierce eye
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(2, -5, 4, 3);
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(4, -4, 2, 2);
-        // Wagging tail fin
-        ctx.fillStyle = '#22c55e';
-        ctx.fillRect(-13, -5 + chomp, 4, 10 - chomp);
-        ctx.restore();
-      } else if (b.superType === 'drill') {
-        ctx.save();
-        ctx.translate(x, by);
-        ctx.scale(b.vx >= 0 ? 1 : -1, 1);
-        // Shockwave ring
-        ctx.strokeStyle = 'rgba(248, 250, 252, 0.7)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.ellipse(-6, 0, 4, 10, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        // Metallic drill cone
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(-10, -7, 12, 14);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(-9, -6, 10, 12);
-        ctx.fillRect(1, -4, 6, 8);
-        ctx.fillRect(7, -2, 5, 4);
-        // Spinning helical grooves
-        const gOff = frame % 4;
-        ctx.fillStyle = '#64748b';
-        ctx.fillRect(-7 + gOff, -6, 2, 12);
-        ctx.fillRect(-2 + gOff, -5, 2, 10);
-        ctx.fillRect(3 + (gOff >> 1), -3, 2, 6);
-        ctx.restore();
-      } else if (b.superType === 'fire') {
-        // Blazing Dragon Fireball
+      if (b.superType === 'firehose') {
+        // Blazing Pressurized Fire Hydrant Comet!
         const pulse = (frame % 4 < 2) ? 1 : 0;
         ctx.fillStyle = '#dc2626';
         ctx.beginPath(); ctx.arc(x, by, 9 + pulse, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#f97316';
         ctx.beginPath(); ctx.arc(x, by, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(x - 11, by - 2, 6, 4); // water jet tail
         ctx.fillStyle = '#fef08a';
         ctx.beginPath(); ctx.arc(x + 1, by - 1, 4, 0, Math.PI * 2); ctx.fill();
+      } else if (b.superType === 'syringe') {
+        // Giant Toxic Medical Syringe!
+        ctx.save();
+        ctx.translate(x, by);
+        ctx.scale(b.vx >= 0 ? 1 : -1, 1);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-12, -2, 5, 4); // plunger
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-7, -5, 14, 10);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-6, -4, 12, 8);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(-5, -3, 9, 6); // glowing green serum!
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(7, -1, 7, 2); // sharp needle!
+        ctx.restore();
+      } else if (b.superType === 'jackhammer') {
+        // Spinning Concrete Jackhammer / Cinderblock Drill!
+        ctx.save();
+        ctx.translate(x, by);
+        ctx.scale(b.vx >= 0 ? 1 : -1, 1);
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(-7, 0, 4, 11, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-10, -7, 9, 14); // yellow machine body
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-1, -5, 7, 10);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(6, -2, 7, 4); // drill bit
+        const gOff = frame % 4;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0 + gOff, -5, 2, 10);
+        ctx.restore();
+      } else if (b.superType === 'pizza') {
+        // Giant Flaming Spinning Pepperoni Pizza Sawblade!
+        ctx.save();
+        ctx.translate(x, by);
+        ctx.rotate(b.spin * 0.6);
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill(); // crust
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); // melted cheese
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-4, -4, 3, 3); // pepperoni!
+        ctx.fillRect(2, -3, 3, 3);
+        ctx.fillRect(-2, 2, 3, 3);
+        ctx.fillRect(3, 2, 2, 2);
+        ctx.restore();
+      } else if (b.superType === 'siren') {
+        // Flashing Red/Blue Police Siren Beacon!
+        const flash = (frame >> 2) % 2 === 0;
+        ctx.strokeStyle = flash ? 'rgba(239,68,68,0.75)' : 'rgba(59,130,246,0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, by, 10 + (frame % 4), 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x - 7, by - 6, 14, 12);
+        ctx.fillStyle = flash ? '#ef4444' : '#3b82f6';
+        ctx.fillRect(x - 6, by - 5, 6, 10);
+        ctx.fillStyle = flash ? '#3b82f6' : '#ef4444';
+        ctx.fillRect(x, by - 5, 6, 10);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - 1, by - 2, 3, 3);
-      } else if (b.superType === 'lightning') {
+        ctx.fillRect(x - 2, by - 2, 4, 4);
+      } else if (b.superType === 'voltage' || b.superType === 'lightning') {
+        // 10,000-Volt Tesla Orb!
         ctx.fillStyle = '#0284c7';
         ctx.beginPath(); ctx.arc(x, by, 8, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#e0f2fe';
         ctx.beginPath(); ctx.arc(x, by, 5, 0, Math.PI * 2); ctx.fill();
-        // Crackling electric arcs
         ctx.strokeStyle = '#fef08a';
         ctx.lineWidth = 1.5;
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 4; i++) {
           const a = Math.random() * Math.PI * 2;
           ctx.beginPath();
           ctx.moveTo(x, by);
-          ctx.lineTo(x + Math.cos(a) * 13, by + Math.sin(a) * 13);
+          ctx.lineTo(x + Math.cos(a) * 14, by + Math.sin(a) * 14);
           ctx.stroke();
         }
-      } else if (b.superType === 'phantom') {
-        ctx.fillStyle = 'rgba(147, 51, 234, 0.85)';
-        ctx.beginPath(); ctx.arc(x, by, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#f5d0fe';
-        ctx.beginPath(); ctx.arc(x, by, 5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#3b0764';
-        ctx.fillRect(x - 3, by - 2, 2, 2);
-        ctx.fillRect(x + 1, by - 2, 2, 2);
       } else {
         // Detailed shaded soccer ball with rotating pentagon patches!
         ctx.fillStyle = '#0f172a';

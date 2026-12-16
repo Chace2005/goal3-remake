@@ -281,8 +281,8 @@
       selTeamA.add(optA);
       selTeamB.add(optB);
     }
-    selTeamA.value = 'jpn';
-    selTeamB.value = 'bra';
+    selTeamA.value = 'firefighter';
+    selTeamB.value = 'builder';
 
     for (const s of window.STADIUMS) {
       selStadium.add(new Option(s.name, s.id));
@@ -291,8 +291,8 @@
     function updateHints() {
       const a = window.TEAMS.find((t) => t.id === selTeamA.value);
       const b = window.TEAMS.find((t) => t.id === selTeamB.value);
-      superAHint.textContent = a ? `⚡ ${a.superName}` : '';
-      superBHint.textContent = b ? `⚡ ${b.superName}` : '';
+      superAHint.textContent = a ? `⚡ ${a.superName} · 🥊 ${a.punchName} · 💨 ${a.tackleName}` : '';
+      superBHint.textContent = b ? `⚡ ${b.superName} · 🥊 ${b.punchName} · 💨 ${b.tackleName}` : '';
     }
     selTeamA.addEventListener('change', updateHints);
     selTeamB.addEventListener('change', updateHints);
