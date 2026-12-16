@@ -902,35 +902,164 @@
       ctx.restore();
     }
 
+    _renderFullBodySlide(ctx, p, frame, profStyle, jersey) {
+      ctx.scale(p.facing, 1);
+
+      // Dense turf skid streaks & kicked-up grass behind sliding body!
+      const sOff = (frame % 4) * 3.5;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+      ctx.fillRect(-35 - sOff, -5, 16, 2);
+      ctx.fillRect(-30 - sOff, -2, 14, 2);
+      ctx.fillStyle = 'rgba(134, 239, 172, 0.78)';
+      ctx.fillRect(-26 - sOff, -3.5, 11, 2.2);
+      ctx.fillRect(-18 - sOff, -1, 8, 2);
+
+      // Rear arm sliding flat on the grass behind shoulder for balance
+      this._pill(ctx, -23, -7.5, 11, 4.0, 1.8, profStyle.skin, '#0f172a', 1.2);
+      this._pill(ctx, -18, -7.5, 6, 4.0, 1.6, jersey, '#0f172a', 1.1);
+
+      // Rear leg folded flat along the turf
+      this._pill(ctx, -2, -5.5, 11, 4.4, 2, profStyle.skin, '#0f172a', 1.2);
+      this._pill(ctx, 6, -5.2, 6, 3.8, 1.6, '#0f172a', '#0f172a', 1);
+
+      // Horizontal full-body torso lying flat along the pitch!
+      this._pill(ctx, -16, -11.5, 16, 8.2, 3.8, jersey, '#0f172a', 1.5);
+      // Profession horizontal uniform accent stripes
+      const prof = p.team.profession;
+      if (prof === 'firefighter') {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-13, -10.5, 2, 6.2);
+        ctx.fillRect(-7, -10.5, 2, 6.2);
+      } else if (prof === 'doctor') {
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-10, -8.5, 4, 1.6);
+        ctx.fillRect(-8.8, -9.6, 1.6, 3.8);
+      } else if (prof === 'builder') {
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(-14, -10, 11, 2);
+        ctx.fillRect(-14, -6.5, 11, 2);
+      } else if (prof === 'police') {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(-11, -8, 1.8, 0, Math.PI * 2); ctx.fill();
+      } else if (prof === 'electrician') {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-12, -8.5, 5, 2);
+      }
+
+      // Horizontal shorts connecting torso to legs
+      this._pill(ctx, -2.5, -11, 8.2, 7.6, 2.4, p.team.shorts, '#0f172a', 1.3);
+
+      // Fully extended front tackling leg skimming straight along the grass!
+      this._pill(ctx, 4, -9.6, 17, 4.6, 2, profStyle.skin, '#0f172a', 1.3);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(11.5, -8.7, 5.5, 2.8);
+      ctx.fillStyle = jersey;
+      ctx.fillRect(11.5, -8.7, 2, 2.8);
+      // Upright cleat sliding forward with golden studs!
+      this._pill(ctx, 18.5, -11.6, 5.4, 7.0, 1.8, '#0f172a', '#0f172a', 1);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(23.8, -10.6, 2.2, 1.4);
+      ctx.fillRect(23.8, -7.2, 2.2, 1.4);
+
+      // Front arm + profession slide tackle effect projecting forward!
+      this._pill(ctx, -8, -14, 10, 4.0, 1.8, profStyle.skin, '#0f172a', 1.2);
+      this._pill(ctx, -8, -14, 5.2, 4.0, 1.6, jersey, '#0f172a', 1.1);
+      const eff = p.team.tackleEffect;
+      if (eff === 'foam') {
+        this._pill(ctx, 1, -14.5, 8, 3.6, 1.4, '#475569', '#0f172a', 1.1);
+        ctx.fillStyle = 'rgba(224,242,254,0.92)';
+        ctx.beginPath(); ctx.arc(13, -13, 5, 0, Math.PI * 2); ctx.arc(19, -13, 3.6, 0, Math.PI * 2); ctx.fill();
+      } else if (eff === 'scalpel') {
+        this._pill(ctx, 2, -14, 12, 2.2, 1, '#f8fafc', '#0f172a', 0.8);
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(11, -10, 10, -0.9, 0.8); ctx.stroke();
+      } else if (eff === 'cement') {
+        this._pill(ctx, 1, -13.5, 10, 2.6, 1, '#92400e', '#0f172a', 1);
+        this._pill(ctx, 10, -16.5, 7, 8.5, 2, '#94a3b8', '#0f172a', 1.2);
+      } else if (eff === 'oil') {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.ellipse(14, -7.5, 8, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(15, -11.5, 3.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(16, -11.5, 1.8, 0, Math.PI * 2); ctx.fill();
+      } else if (eff === 'shield') {
+        this._pill(ctx, 8, -21, 5.8, 17, 2, 'rgba(147, 197, 253, 0.8)', '#1e3a8a', 1.8);
+        ctx.fillStyle = (frame >> 1) % 2 === 0 ? '#ef4444' : '#3b82f6';
+        ctx.fillRect(9.1, -18, 3.6, 3);
+      } else if (eff === 'sparks') {
+        this._pill(ctx, 1, -14, 9, 2.8, 1, '#1e293b', '#0f172a', 1);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(10, -13); ctx.lineTo(16, -17 + (frame % 4)); ctx.lineTo(22, -10); ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(16, -14, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Head positioned low near the grass, upright and locked forward!
+      ctx.save();
+      ctx.translate(-15.5, 13.5);
+      ctx.fillStyle = profStyle.skin;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, -27.2, 8.0, 7.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = profStyle.hair;
+      ctx.beginPath(); ctx.ellipse(-5.6, -29.4, 2.2, 3.0, 0.15, 0, Math.PI * 2); ctx.fill();
+      this._drawProfessionHeadgear(ctx, p, 0, frame);
+      // Fierce eyes looking straight ahead
+      if (prof === 'police') {
+        this._pill(ctx, -1.5, -29, 4.6, 3.0, 1.1, '#020617', '#475569', 0.9);
+        this._pill(ctx, 3.4, -29, 4.6, 3.0, 1.1, '#020617', '#475569', 0.9);
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(1, -27, 1.9, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(5.2, -27, 1.8, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(1.6, -27, 1.1, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(5.7, -27, 1.1, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     renderPlayer(ctx, game, p) {
       const x = Math.round(p.x);
       const y = Math.round(p.y);
       const z = Math.round(p.z);
       const frame = game.frame;
       const profStyle = this._getMemberProfile(p);
+      const isFullSlide = p.state === 'tackle' && (p.stateTimer || 0) > 2;
 
-      // Ground shadow
+      // Ground shadow (elongated horizontal shadow when sliding full-body on turf!)
       const shadowScale = Math.max(0.48, 1 - z / 95);
       ctx.fillStyle = 'rgba(0,0,0,0.38)';
       ctx.beginPath();
-      ctx.ellipse(x, y + 2, 10.5 * shadowScale * profStyle.sx, 4.2 * shadowScale, 0, 0, Math.PI * 2);
+      if (isFullSlide) {
+        ctx.ellipse(x + p.facing * 2, y + 2, 21 * profStyle.sx, 4.8, 0, 0, Math.PI * 2);
+      } else {
+        ctx.ellipse(x, y + 2, 10.5 * shadowScale * profStyle.sx, 4.2 * shadowScale, 0, 0, Math.PI * 2);
+      }
       ctx.fill();
 
       // Controlled indicator arrow
       if (p.controlled) {
         const bob = Math.sin(frame * 0.22) * 2;
+        const arrowTop = isFullSlide ? 26 : 40;
         ctx.fillStyle = '#0f172a';
         ctx.beginPath();
-        ctx.moveTo(x, y - z - 40 + bob);
-        ctx.lineTo(x - 5.5, y - z - 47 + bob);
-        ctx.lineTo(x + 5.5, y - z - 47 + bob);
+        ctx.moveTo(x, y - z - arrowTop + bob);
+        ctx.lineTo(x - 5.5, y - z - (arrowTop + 7) + bob);
+        ctx.lineTo(x + 5.5, y - z - (arrowTop + 7) + bob);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = p.teamIdx === 0 ? '#facc15' : '#38bdf8';
         ctx.beginPath();
-        ctx.moveTo(x, y - z - 41.5 + bob);
-        ctx.lineTo(x - 3.8, y - z - 46 + bob);
-        ctx.lineTo(x + 3.8, y - z - 46 + bob);
+        ctx.moveTo(x, y - z - (arrowTop + 1.5) + bob);
+        ctx.lineTo(x - 3.8, y - z - (arrowTop + 6) + bob);
+        ctx.lineTo(x + 3.8, y - z - (arrowTop + 6) + bob);
         ctx.closePath();
         ctx.fill();
       }
@@ -971,6 +1100,14 @@
         ctx.fillRect(-5, -19, 10, 2);
         ctx.fillRect(-5, -16, 10, 2);
         ctx.fillRect(-4, -13, 8, 2);
+        ctx.restore();
+        return;
+      }
+
+      // Dedicated Full-Body Horizontal Ground Slide Pose (no spinning/tilting!)
+      if (isFullSlide) {
+        const jersey = p.role === 'gk' ? p.team.gkColor : p.team.jersey;
+        this._renderFullBodySlide(ctx, p, frame, profStyle, jersey);
         ctx.restore();
         return;
       }
@@ -1035,6 +1172,9 @@
         ctx.rotate(p.facing * 1.32);
       } else if (p.state === 'run') {
         ctx.rotate(p.facing * (p.sprinting ? 0.2 : 0.09));
+      } else if (p.state === 'walk' || (p.exhausted && p.state === 'idle')) {
+        // Tired hunched posture while walking / catching breath after turbo exhaustion!
+        ctx.rotate(p.facing * 0.14);
       }
 
       ctx.scale(p.facing, 1);
@@ -1074,8 +1214,8 @@
         ctx.fillRect(-19 - sOff, -3.5, 9, 2);
       }
 
-      // Trailing sprint speed lines!
-      if (p.sprinting && p.state === 'run') {
+      // Trailing sprint speed lines! (Never shown when exhausted!)
+      if (p.sprinting && p.state === 'run' && !p.exhausted) {
         ctx.fillStyle = 'rgba(224, 242, 254, 0.88)';
         const off = (frame % 4) * 2.5;
         ctx.fillRect(-20 - off, -27, 10, 2);
@@ -1083,10 +1223,13 @@
         ctx.fillRect(-19 - off, -11, 9, 2);
       }
 
-      const isMoving = p.state === 'run';
+      const isWalking = p.state === 'walk';
+      const isMoving = p.state === 'run' || isWalking;
       const stride = isMoving ? Math.sin(p.animTimer * 1.15) : 0;
-      const legSwing = Math.round(stride * 5.5);
-      const bobY = isMoving ? Math.abs(Math.round(Math.cos(p.animTimer * 1.15) * 1.6)) : (p.state === 'idle' ? Math.round(Math.sin(frame * 0.1) * 0.6) : 0);
+      const legSwing = Math.round(stride * (isWalking ? 2.8 : 5.5));
+      const bobY = isMoving
+        ? Math.abs(Math.round(Math.cos(p.animTimer * 1.15) * (isWalking ? 0.9 : 1.6)))
+        : (p.state === 'idle' ? Math.round(Math.sin(frame * (p.exhausted ? 0.24 : 0.1)) * (p.exhausted ? 1.1 : 0.6)) : 0);
       const jersey = p.role === 'gk' ? p.team.gkColor : p.team.jersey;
 
       // Back arm (rounded sleeve + forearm)
@@ -1516,15 +1659,28 @@
           ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#ef4444';
           ctx.fillRect(Math.round(sx), Math.round(sy), 3, 3);
         }
-      } else if (p.stamina < 25) {
-        // Animated sweat drop when tired!
+      } else if (p.exhausted || p.stamina < 25) {
+        // Animated sweat drop(s) + panting puff when exhausted!
         const dropY = y - z - 28 + ((frame >> 2) % 6);
         ctx.fillStyle = '#38bdf8';
         ctx.beginPath();
-        ctx.arc(x - p.facing * 9, dropY, 2.2, 0, Math.PI * 2);
+        ctx.arc(x - p.facing * 9, dropY, 2.3, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#e0f2fe';
         ctx.fillRect(x - p.facing * 9 - 1, dropY - 1, 1, 1);
+        if (p.exhausted) {
+          const dropY2 = y - z - 25 + (((frame + 8) >> 2) % 6);
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(x + p.facing * 8, dropY2, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+          if ((frame >> 3) % 2 === 0) {
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+            ctx.beginPath();
+            ctx.arc(x + p.facing * 12, y - z - 19, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
     }
 

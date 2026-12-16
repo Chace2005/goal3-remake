@@ -353,6 +353,7 @@
         invulnTimer: 0,
         damageLevel: 0,
         stamina: 100,
+        exhausted: false,
         gkStamina: 100,
         shotCharge: 0,
         landSquash: 0,
@@ -691,7 +692,10 @@
     _updatePlayers() {
       for (const p of this.players) {
         p.sprinting = false; // Only the currently selected player in _controlPlayer can sprint!
-        if (!p.controlled) p.stamina = Math.min(100, (p.stamina || 100) + 0.25);
+        if (!p.controlled) {
+          p.stamina = Math.min(100, (p.stamina || 100) + 0.3);
+          if (p.exhausted && p.stamina >= 40) p.exhausted = false;
+        }
         if (p.role === 'gk' && p.stunTimer === 0 && p.shockTimer === 0) {
           p.gkStamina = Math.min(100, (p.gkStamina ?? 100) + 0.038);
         }
@@ -877,7 +881,7 @@
         }
 
         if (Math.abs(p.vx) > 0.2 || Math.abs(p.vy) > 0.2) {
-          p.animTimer += 0.24;
+          p.animTimer += p.exhausted ? 0.13 : 0.24;
         } else {
           p.animTimer = 0;
         }
@@ -895,27 +899,37 @@
 
     _controlPlayer(p, input) {
       const isMoving = Math.abs(input.dx) > 0.05 || Math.abs(input.dy) > 0.05;
-      const canSprint = p.stamina > 8;
+      const canSprint = !p.exhausted && p.stamina > 0;
       p.sprinting = !!(input.turbo && isMoving && canSprint);
 
       if (p.sprinting) {
-        p.stamina = Math.max(0, p.stamina - 0.58);
+        p.stamina = Math.max(0, p.stamina - 0.62);
+        if (p.stamina <= 0) {
+          p.exhausted = true;
+          p.sprinting = false;
+          this._spawnHitText(p.x, p.y, 12, '¡AGOTADO!', '#f87171');
+        }
       } else if (isMoving) {
-        p.stamina = Math.min(100, p.stamina + 0.28);
+        p.stamina = Math.min(100, p.stamina + (p.exhausted ? 0.30 : 0.28));
       } else {
-        p.stamina = Math.min(100, p.stamina + 0.55);
+        p.stamina = Math.min(100, p.stamina + (p.exhausted ? 0.62 : 0.55));
       }
 
-      const tiredMult = p.stamina < 12 ? 0.86 : 1.0;
-      const sprintMult = p.sprinting ? 1.38 : tiredMult;
-      const baseSpeed = 2.6 * p.team.stats.speed * sprintMult * (this.ball.owner === p ? 0.94 : 1.0);
+      if (p.exhausted && p.stamina >= 40) {
+        p.exhausted = false;
+        this._spawnHitText(p.x, p.y, 12, '¡RECUPERADO!', '#4ade80');
+      }
+
+      // Exhausted players walk noticeably slower than normal until they recover to 40% stamina!
+      const speedFactor = p.exhausted ? 0.56 : (p.sprinting ? 1.38 : 1.0);
+      const baseSpeed = 2.6 * p.team.stats.speed * speedFactor * (this.ball.owner === p ? 0.94 : 1.0);
       p.vx = input.dx * baseSpeed;
       p.vy = input.dy * baseSpeed * 0.85;
       if (input.dx > 0.1) p.facing = 1;
       else if (input.dx < -0.1) p.facing = -1;
 
       if (p.z === 0) {
-        p.state = isMoving ? 'run' : 'idle';
+        p.state = isMoving ? (p.exhausted ? 'walk' : 'run') : 'idle';
         if (p.sprinting) {
           p.animTimer += 0.16; // Turbo leg cycle!
           if (this.frame % 4 === 0) {
@@ -2937,13 +2951,13 @@
 
         const stPct = Math.max(0, Math.min(100, featA.stamina || 0));
         ctx.textAlign = 'right';
-        ctx.fillStyle = stPct < 25 ? '#f87171' : '#94a3b8';
+        ctx.fillStyle = featA.exhausted ? ((this.frame >> 2) % 2 === 0 ? '#ef4444' : '#fef08a') : (stPct < 25 ? '#f87171' : '#94a3b8');
         ctx.font = 'bold 8px monospace';
-        ctx.fillText(stPct < 20 ? 'CANSADO' : `ENERGÍA ${Math.round(stPct)}%`, cx + 146, 15);
+        ctx.fillText(featA.exhausted ? '¡AGOTADO!' : (stPct < 20 ? 'CANSADO' : `ENERGÍA ${Math.round(stPct)}%`), cx + 146, 15);
 
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(cx + 6, 20, 140, 8);
-        ctx.fillStyle = stPct > 55 ? '#22c55e' : stPct > 25 ? '#facc15' : '#ef4444';
+        ctx.fillStyle = featA.exhausted ? ((this.frame >> 2) % 2 === 0 ? '#ef4444' : '#991b1b') : (stPct > 55 ? '#22c55e' : stPct > 25 ? '#facc15' : '#ef4444');
         ctx.fillRect(cx + 7, 21, Math.round(138 * (stPct / 100)), 6);
       }
 
