@@ -76,7 +76,10 @@
       this.pen = null;
 
       this.lastDirTap = { 0: { dir: null, time: 0 }, 1: { dir: null, time: 0 } };
-      this.sprintActive = { 0: false, 1: false };
+      this.sprintState = {
+        0: { active: false, timer: 0, dx: 0, dy: 0, level: 0 },
+        1: { active: false, timer: 0, dx: 0, dy: 0, level: 0 }
+      };
 
       this._bindEvents();
       this._raf = requestAnimationFrame((t) => this._loop(t));
@@ -85,11 +88,30 @@
     _registerDirTap(slot, dir) {
       const now = performance.now();
       const prev = this.lastDirTap[slot];
-      if (prev.dir === dir && now - prev.time < 320) {
-        if (!this.sprintActive[slot]) {
-          this.sprintActive[slot] = true;
-          this.audio.playTone(320, 0.08, 'triangle', 0.09, 640);
+      const st = this.sprintState[slot];
+      const dirMap = {
+        left: [-1, 0],
+        right: [1, 0],
+        up: [0, -1],
+        down: [0, 1]
+      };
+      const [ddx, ddy] = dirMap[dir] || [0, 0];
+
+      // Trigger or extend sprint if same direction tapped within 450ms!
+      if (prev.dir === dir && now - prev.time < 450) {
+        const wasActive = st.active;
+        st.active = true;
+        st.timer = 38; // ~0.63s grace window between repeated taps
+        st.dx = ddx;
+        st.dy = ddy;
+        st.level = Math.min(2, st.level + 1);
+        if (!wasActive) {
+          this.audio.playTone(340, 0.09, 'triangle', 0.1, 720);
         }
+      } else if (st.active) {
+        // Switching direction while already sprinting keeps momentum briefly
+        st.dx = ddx;
+        st.dy = ddy;
       }
       this.lastDirTap[slot] = { dir, time: now };
     }
@@ -636,27 +658,48 @@
     }
 
     _controlPlayer(p, input) {
-      const isMovingInput = Math.abs(input.dx) > 0.05 || Math.abs(input.dy) > 0.05;
-      if (!isMovingInput) {
-        this.sprintActive[p.teamIdx] = false;
-        p.sprinting = false;
+      const st = this.sprintState[p.teamIdx] || { active: false, timer: 0, dx: 0, dy: 0, level: 0 };
+      let moveX = input.dx;
+      let moveY = input.dy;
+      const hasInput = Math.abs(moveX) > 0.05 || Math.abs(moveY) > 0.05;
+
+      if (hasInput) {
+        if (st.active) {
+          st.dx = moveX;
+          st.dy = moveY;
+          // Keep sprint alive while holding direction after double-tap
+          st.timer = Math.max(st.timer, 14);
+        }
+      } else if (st.active && st.timer > 0) {
+        // Grace window between repeated taps: keep running forward smoothly!
+        st.timer--;
+        moveX = st.dx;
+        moveY = st.dy;
+        if (st.timer <= 0) {
+          st.active = false;
+          st.level = 0;
+        }
       } else {
-        p.sprinting = !!this.sprintActive[p.teamIdx];
+        st.active = false;
+        st.level = 0;
       }
 
-      const sprintMult = p.sprinting ? 1.48 : 1.0;
-      const baseSpeed = 2.55 * p.team.stats.speed * sprintMult * (this.ball.owner === p ? 0.92 : 1.0);
-      p.vx = input.dx * baseSpeed;
-      p.vy = input.dy * baseSpeed * 0.78;
-      if (input.dx > 0.1) p.facing = 1;
-      else if (input.dx < -0.1) p.facing = -1;
+      const isMoving = Math.abs(moveX) > 0.05 || Math.abs(moveY) > 0.05;
+      p.sprinting = st.active && isMoving;
+
+      const sprintMult = p.sprinting ? (st.level >= 2 ? 1.68 : 1.52) : 1.0;
+      const baseSpeed = 2.6 * p.team.stats.speed * sprintMult * (this.ball.owner === p ? 0.94 : 1.0);
+      p.vx = moveX * baseSpeed;
+      p.vy = moveY * baseSpeed * 0.8;
+      if (moveX > 0.1) p.facing = 1;
+      else if (moveX < -0.1) p.facing = -1;
 
       if (p.z === 0) {
-        p.state = isMovingInput ? 'run' : 'idle';
-        if (p.sprinting && isMovingInput) {
-          p.animTimer += 0.14; // Faster legs during sprint!
-          if (this.frame % 4 === 0) {
-            this._spawnParticles(p.x - p.facing * 6, p.y, 1, 'rgba(241, 245, 249, 0.85)', 2, 1.3);
+        p.state = isMoving ? 'run' : 'idle';
+        if (p.sprinting && isMoving) {
+          p.animTimer += 0.2; // Turbo leg cycle!
+          if (this.frame % 3 === 0) {
+            this._spawnParticles(p.x - p.facing * 7, p.y, 2, st.level >= 2 ? '#fde047' : '#e0f2fe', 2, 1.8);
           }
         }
       }

@@ -692,12 +692,15 @@
       }
 
       // Dynamic pose rotations
+      const isSlideTackle = p.state === 'tackle';
       if (p.state === 'bicycle') {
         ctx.rotate(p.facing * (-1.9 - Math.sin(p.stateTimer * 0.25) * 0.4));
       } else if (p.stunTimer > 0) {
         ctx.rotate(p.facing * -1.45);
-      } else if (p.state === 'tackle') {
-        ctx.rotate(p.facing * 1.02);
+      } else if (isSlideTackle) {
+        // Authentic football slide tackle: low to the grass, torso reclined BACK!
+        ctx.translate(0, 5);
+        ctx.rotate(p.facing * -0.58);
       } else if (p.state === 'dive') {
         ctx.rotate(p.facing * 1.15);
       } else if (p.state === 'run') {
@@ -708,11 +711,11 @@
 
       // Trailing sprint speed lines!
       if (p.sprinting && p.state === 'run') {
-        ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
         const off = (frame % 4) * 2;
-        ctx.fillRect(-18 - off, -26, 8, 2);
-        ctx.fillRect(-21 - off, -18, 10, 2);
-        ctx.fillRect(-16 - off, -10, 7, 2);
+        ctx.fillRect(-18 - off, -26, 9, 2);
+        ctx.fillRect(-22 - off, -18, 12, 2);
+        ctx.fillRect(-17 - off, -10, 8, 2);
       }
 
       const isMoving = p.state === 'run';
@@ -721,33 +724,62 @@
       const bobY = isMoving ? Math.abs(Math.round(Math.cos(p.animTimer * 1.15) * 1.6)) : (p.state === 'idle' ? Math.round(Math.sin(frame * 0.1) * 0.6) : 0);
       const jersey = p.role === 'gk' ? p.team.gkColor : p.team.jersey;
 
-      // Back arm
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-10 - Math.round(stride * 3), -20 - bobY, 4, 9);
-      ctx.fillStyle = jersey;
-      ctx.fillRect(-9 - Math.round(stride * 3), -19 - bobY, 2, 4);
-      ctx.fillStyle = p.team.skin;
-      ctx.fillRect(-9 - Math.round(stride * 3), -15 - bobY, 2, 3);
-
-      // Detailed Legs + Socks + Work Boots / Cleats
-      const drawLeg = (lx, lift) => {
+      // Back arm (propped behind on grass during slide tackle)
+      if (isSlideTackle) {
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(lx - 1, -8 - lift, 5, 8);
+        ctx.fillRect(-13, -15, 7, 4);
         ctx.fillStyle = p.team.skin;
-        ctx.fillRect(lx, -8 - lift, 3, 3);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(lx, -5 - lift, 3, 3);
-        ctx.fillStyle = jersey;
-        ctx.fillRect(lx, -5 - lift, 3, 1);
+        ctx.fillRect(-12, -14, 5, 2);
+      } else {
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(lx - 1, -2 - lift, 6, 3);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(lx + 2, -2 - lift, 2, 1);
-      };
+        ctx.fillRect(-10 - Math.round(stride * 3), -20 - bobY, 4, 9);
+        ctx.fillStyle = jersey;
+        ctx.fillRect(-9 - Math.round(stride * 3), -19 - bobY, 2, 4);
+        ctx.fillStyle = p.team.skin;
+        ctx.fillRect(-9 - Math.round(stride * 3), -15 - bobY, 2, 3);
+      }
 
-      const kickExt = p.state === 'kick' ? 6 : 0;
-      drawLeg(-4 - legSwing, Math.max(0, -legSwing > 1 ? 2 : 0));
-      drawLeg(1 + legSwing + kickExt, Math.max(0, legSwing > 1 ? 2 : (kickExt ? 3 : 0)));
+      // Detailed Legs + Socks + Cleats (special extended leg for Slide Tackle!)
+      if (isSlideTackle) {
+        // Bent trailing leg tucked under
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-4, -7, 8, 4);
+        ctx.fillStyle = p.team.skin;
+        ctx.fillRect(-3, -6, 4, 2);
+        // Fully extended front sliding leg with studs up!
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(3, -9, 15, 5);
+        ctx.fillStyle = p.team.skin;
+        ctx.fillRect(4, -8, 5, 3);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(9, -8, 4, 3); // sock
+        ctx.fillStyle = jersey;
+        ctx.fillRect(10, -8, 2, 3);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(13, -10, 6, 6); // cleat studs forward!
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(18, -9, 2, 1);
+        ctx.fillRect(18, -6, 2, 1);
+      } else {
+        const drawLeg = (lx, lift) => {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(lx - 1, -8 - lift, 5, 8);
+          ctx.fillStyle = p.team.skin;
+          ctx.fillRect(lx, -8 - lift, 3, 3);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(lx, -5 - lift, 3, 3);
+          ctx.fillStyle = jersey;
+          ctx.fillRect(lx, -5 - lift, 3, 1);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(lx - 1, -2 - lift, 6, 3);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(lx + 2, -2 - lift, 2, 1);
+        };
+
+        const kickExt = p.state === 'kick' ? 6 : 0;
+        drawLeg(-4 - legSwing, Math.max(0, -legSwing > 1 ? 2 : 0));
+        drawLeg(1 + legSwing + kickExt, Math.max(0, legSwing > 1 ? 2 : (kickExt ? 3 : 0)));
+      }
 
       // Shorts / Work pants
       ctx.fillStyle = '#0f172a';
@@ -760,26 +792,70 @@
       // Profession Torso Uniform!
       this._drawProfessionTorso(ctx, p, bobY, jersey);
 
-      // Front Arm + Profession Tool on Punch / Tackle!
+      // Front Arm + Profession Tool on Punch / Profession Slide Tackle!
       if (p.state === 'punch') {
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(4, -21 - bobY, 8, 5);
         ctx.fillStyle = p.team.skin;
         ctx.fillRect(5, -20 - bobY, 6, 3);
         this._drawProfessionTool(ctx, p, bobY, frame);
-      } else if (p.state === 'tackle') {
-        // Special tackle props!
-        if (p.team.tackleEffect === 'shield') {
-          ctx.fillStyle = 'rgba(147, 197, 253, 0.72)';
-          ctx.fillRect(6, -24 - bobY, 5, 16);
-          ctx.strokeStyle = '#1e3a8a';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(6, -24 - bobY, 5, 16);
-        } else if (p.team.tackleEffect === 'scalpel') {
-          ctx.fillStyle = '#f8fafc';
-          ctx.fillRect(7, -19 - bobY, 11, 2);
+      } else if (isSlideTackle) {
+        const eff = p.team.tackleEffect;
+        if (eff === 'foam') {
+          // Firefighter hose nozzle + foam jet!
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(6, -17, 9, 4);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(15, -19, 9, 8);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(19, -17, 7, 5);
+        } else if (eff === 'scalpel') {
+          // Doctor flashing scalpel + red surgical slash!
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(7, -16, 12, 2);
           ctx.fillStyle = '#ef4444';
-          ctx.fillRect(15, -19 - bobY, 3, 2);
+          ctx.fillRect(16, -16, 4, 2);
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(14, -12, 10, -0.9, 0.8); ctx.stroke();
+        } else if (eff === 'cement') {
+          // Builder steel shovel scooping cement/rocks!
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(6, -15, 10, 3);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(15, -18, 7, 9);
+          ctx.fillStyle = '#64748b';
+          ctx.fillRect(18, -16, 4, 5);
+        } else if (eff === 'oil') {
+          // Chef blazing hot oil wave + spatula!
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(8, -11, 14, 5);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(12, -15, 8, 4);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(15, -13, 5, 3);
+        } else if (eff === 'shield') {
+          // Police SWAT riot shield braced forward!
+          ctx.fillStyle = 'rgba(147, 197, 253, 0.78)';
+          ctx.fillRect(11, -24, 6, 18);
+          ctx.strokeStyle = '#1e3a8a';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(11, -24, 6, 18);
+          ctx.fillStyle = (frame >> 1) % 2 === 0 ? '#ef4444' : '#3b82f6';
+          ctx.fillRect(12, -22, 4, 3);
+        } else if (eff === 'sparks') {
+          // Electrician live sparking cables!
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(6, -16, 9, 3);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(15, -15);
+          ctx.lineTo(20, -19 + (frame % 4));
+          ctx.lineTo(24, -12);
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(19, -17, 4, 4);
         }
       } else if (p.state === 'celebrate') {
         ctx.fillStyle = '#0f172a';

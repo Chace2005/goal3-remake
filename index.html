@@ -82,13 +82,17 @@
       justify-content: center;
     }
     .stage-wrap:fullscreen,
-    .stage-wrap:-webkit-full-screen {
-      max-width: none;
-      width: 100vw;
-      height: 100vh;
-      border: none;
-      border-radius: 0;
-      background: #000000;
+    .stage-wrap:-webkit-full-screen,
+    .stage-wrap.is-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      max-width: none !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      border: none !important;
+      border-radius: 0 !important;
+      background: #000000 !important;
+      z-index: 9999 !important;
     }
     canvas {
       display: block;
@@ -99,10 +103,11 @@
       image-rendering: crisp-edges;
     }
     .stage-wrap:fullscreen canvas,
-    .stage-wrap:-webkit-full-screen canvas {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
+    .stage-wrap:-webkit-full-screen canvas,
+    .stage-wrap.is-fullscreen canvas {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain !important;
     }
 
     /* ==================== TRANSLUCENT OVERLAY GAMEPAD ==================== */
@@ -113,14 +118,17 @@
       display: none;
       flex-direction: column;
       justify-content: space-between;
-      padding: clamp(10px, 2.2vw, 24px);
+      padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
       user-select: none;
       -webkit-user-select: none;
       touch-action: none;
-      z-index: 20;
+      z-index: 30;
     }
-    .overlay-controls.visible {
-      display: flex;
+    .overlay-controls.visible,
+    .stage-wrap:fullscreen .overlay-controls,
+    .stage-wrap:-webkit-full-screen .overlay-controls,
+    .stage-wrap.is-fullscreen .overlay-controls {
+      display: flex !important;
     }
     .overlay-top-bar {
       display: flex;
@@ -129,9 +137,9 @@
     }
     .ov-mini-btn {
       pointer-events: auto;
-      background: rgba(15, 23, 42, 0.45);
-      border: 1.5px solid rgba(255, 255, 255, 0.3);
-      color: rgba(255, 255, 255, 0.85);
+      background: rgba(15, 23, 42, 0.48);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      color: rgba(255, 255, 255, 0.9);
       border-radius: 8px;
       padding: 6px 10px;
       font-size: 0.78rem;
@@ -140,7 +148,7 @@
       touch-action: none;
     }
     .ov-mini-btn:active {
-      background: rgba(250, 204, 21, 0.6);
+      background: rgba(250, 204, 21, 0.65);
       color: #0f172a;
     }
     .overlay-bottom-row {
@@ -159,11 +167,11 @@
     .dpad-ring {
       pointer-events: auto;
       position: relative;
-      width: clamp(128px, 22vw, 176px);
-      height: clamp(128px, 22vw, 176px);
+      width: clamp(120px, 30vmin, 176px);
+      height: clamp(120px, 30vmin, 176px);
       border-radius: 50%;
       background: rgba(15, 23, 42, 0.24);
-      border: 2px solid rgba(255, 255, 255, 0.22);
+      border: 2px solid rgba(255, 255, 255, 0.25);
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       grid-template-rows: repeat(3, 1fr);
@@ -499,22 +507,66 @@
       btnBgm.classList.toggle('active', on);
     });
 
-    // Translucent Overlay Controls & Fullscreen Sync
+    // Translucent Overlay Controls & Hybrid Fullscreen Sync (Desktop + Android + iOS)
     const stageWrap = document.getElementById('stageWrap');
     const overlayControls = document.getElementById('overlayControls');
     const btnTouch = document.getElementById('btnTouch');
+    const btnFull = document.getElementById('btnFull');
     const ovExitFull = document.getElementById('ovExitFull');
     const ovTogglePad = document.getElementById('ovTogglePad');
     const ovPause = document.getElementById('ovPause');
     let manualOverlay = false;
+    let pseudoFull = false;
+
+    function isNativeFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function isLandscapeTouch() {
+      const hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      return hasTouch && window.innerWidth > window.innerHeight;
+    }
 
     function syncOverlayState() {
-      const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      const isFull = isNativeFullscreen() || pseudoFull;
+      stageWrap.classList.toggle('is-fullscreen', isFull);
+      document.body.style.overflow = isFull ? 'hidden' : '';
       ovExitFull.style.display = isFull ? 'inline-block' : 'none';
-      const showOverlay = isFull || manualOverlay;
+      const showOverlay = isFull || manualOverlay || isLandscapeTouch();
       overlayControls.classList.toggle('visible', showOverlay);
       if (isFull) overlayControls.classList.remove('controls-hidden');
       btnTouch.classList.toggle('active', manualOverlay);
+      btnFull.classList.toggle('active', isFull);
+    }
+
+    function enterFullscreen() {
+      pseudoFull = true;
+      overlayControls.classList.remove('controls-hidden');
+      syncOverlayState();
+      try {
+        const req = stageWrap.requestFullscreen || stageWrap.webkitRequestFullscreen;
+        if (req) {
+          const p = req.call(stageWrap);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } catch (_) {}
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    function exitFullscreen() {
+      pseudoFull = false;
+      try {
+        const ex = document.exitFullscreen || document.webkitExitFullscreen;
+        if (isNativeFullscreen() && ex) {
+          const p = ex.call(document);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } catch (_) {}
+      syncOverlayState();
     }
 
     btnTouch.addEventListener('click', () => {
@@ -535,20 +587,28 @@
 
     ovExitFull.addEventListener('click', (e) => {
       e.stopPropagation();
-      (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+      exitFullscreen();
     });
 
-    document.getElementById('btnFull').addEventListener('click', () => {
-      const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement);
-      if (!isFull) {
-        (stageWrap.requestFullscreen || stageWrap.webkitRequestFullscreen)?.call(stageWrap)?.catch?.(() => {});
-      } else {
-        (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
-      }
+    btnFull.addEventListener('click', () => {
+      if (isNativeFullscreen() || pseudoFull) exitFullscreen();
+      else enterFullscreen();
     });
 
-    document.addEventListener('fullscreenchange', syncOverlayState);
-    document.addEventListener('webkitfullscreenchange', syncOverlayState);
+    document.addEventListener('fullscreenchange', () => {
+      if (!isNativeFullscreen()) pseudoFull = false;
+      syncOverlayState();
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      if (!isNativeFullscreen()) pseudoFull = false;
+      syncOverlayState();
+    });
+    window.addEventListener('resize', syncOverlayState);
+    window.addEventListener('orientationchange', syncOverlayState);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && pseudoFull) exitFullscreen();
+    });
+    syncOverlayState();
 
     // Multitouch pointer binding for D-Pad and Action Buttons
     document.querySelectorAll('[data-touch]').forEach((btn) => {
