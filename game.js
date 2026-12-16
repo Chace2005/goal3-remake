@@ -56,13 +56,21 @@
       this.players = [];
       this.ball = null;
       this.particles = [];
+      this.bloodDecals = [];
+      this.hitTexts = [];
       this.puddles = [];
       this.lightningBolts = [];
       this.tornadoes = [];
+      this.netRippleLeft = 0;
+      this.netRippleRight = 0;
       this.hazardTimer = 260;
       this.frame = 0;
       this.lastTime = 0;
       this.accumulator = 0;
+
+      this.renderer = new window.Goal3Renderer({
+        W, H, PITCH_W, PITCH_LEFT, PITCH_RIGHT, PITCH_TOP, PITCH_BOTTOM, GOAL_TOP, GOAL_BOTTOM, GOAL_HEIGHT, GOAL_DEPTH
+      });
 
       // Penalty shootout state
       this.pen = null;
@@ -123,7 +131,11 @@
       this.superB = 50;
       this.timeLeft = MATCH_SECONDS;
       this.particles = [];
+      this.bloodDecals = [];
+      this.hitTexts = [];
       this.lightningBolts = [];
+      this.netRippleLeft = 0;
+      this.netRippleRight = 0;
       this.paused = false;
       this.running = true;
 
@@ -187,6 +199,7 @@
         stunTimer: 0,
         shockTimer: 0,
         invulnTimer: 0,
+        damageLevel: 0,
         animTimer: Math.random() * 10,
         controlled: false,
         aiCooldown: 0
@@ -482,8 +495,11 @@
             p.vz -= GRAVITY;
           } else {
             p.z = 0;
-            if (Math.abs(p.vz) > 1.5) p.vz = -p.vz * 0.35;
-            else p.vz = 0;
+            if (Math.abs(p.vz) > 1.5) {
+              p.vz = -p.vz * 0.35;
+              const turf = this.stadium.id === 'desert' ? '#eab308' : '#78350f';
+              this._spawnParticles(p.x, p.y, 1, turf, 4, 1.8);
+            } else p.vz = 0;
             p.vx *= 0.84;
             p.vy *= 0.84;
           }
@@ -501,6 +517,10 @@
           if (p.state === 'tackle') {
             p.vx *= 0.92;
             p.vy *= 0.92;
+            if (this.frame % 2 === 0) {
+              const turfColor = this.stadium.id === 'desert' ? '#fde047' : this.stadium.id === 'storm' ? '#78350f' : '#86efac';
+              this._spawnParticles(p.x - p.facing * 6, p.y, 2, turfColor, 2, 1.8);
+            }
             this._checkCombatHit(p, 22, 4.8, 48);
           } else if (p.state === 'punch') {
             p.vx *= 0.82;
@@ -629,6 +649,41 @@
       }
     }
 
+    _spawnBlood(x, y, z, count = 10) {
+      const shades = ['#dc2626', '#ef4444', '#991b1b', '#b91c1c'];
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.0 + Math.random() * 2.8;
+        this.particles.push({
+          x,
+          y,
+          z: z + 4,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd * 0.65,
+          vz: 1.5 + Math.random() * 2.6,
+          color: shades[i % shades.length],
+          size: 2 + (i % 2),
+          life: 20 + Math.floor(Math.random() * 14),
+          isBlood: true
+        });
+      }
+      // Leave small pixel blood drops on the turf
+      for (let i = 0; i < 3; i++) {
+        this.bloodDecals.push({
+          x: x + (Math.random() - 0.5) * 18,
+          y: y + (Math.random() - 0.5) * 10,
+          w: 2 + Math.floor(Math.random() * 4),
+          h: 2 + Math.floor(Math.random() * 2),
+          life: 480
+        });
+      }
+      if (this.bloodDecals.length > 48) this.bloodDecals.splice(0, this.bloodDecals.length - 48);
+    }
+
+    _spawnHitText(x, y, z, text, color = '#facc15') {
+      this.hitTexts.push({ x, y, z: z + 26, text, color, life: 34 });
+    }
+
     _knockOutPlayer(p, vx, vy, vz, duration = 55) {
       if (this.ball.owner === p) {
         this.ball.owner = null;
@@ -639,12 +694,16 @@
       }
       p.state = 'stun';
       p.stunTimer = duration;
+      p.damageLevel = Math.min(2, (p.damageLevel || 0) + 1);
       p.vx = vx;
       p.vy = vy;
       p.vz = vz;
       this.audio.hitStun();
-      this._shake(4, 10);
-      this._spawnParticles(p.x, p.y, p.z + 12, '#fef08a', 7, 2.5);
+      this._shake(5, 12);
+      this._spawnParticles(p.x, p.y, p.z + 14, '#fef08a', 7, 2.8);
+      this._spawnBlood(p.x, p.y, p.z + 14, 10);
+      const words = ['POW!', 'CRACK!', 'BAM!', 'SMASH!'];
+      this._spawnHitText(p.x, p.y, p.z, words[Math.floor(Math.random() * words.length)], '#facc15');
     }
 
     _passBall(p, dx, dy) {
@@ -1062,9 +1121,11 @@
 
       if (scoringTeam === 0) {
         this.scoreA++;
+        this.netRippleRight = 14;
         this.superB = Math.min(100, this.superB + 35); // Catch-up super!
       } else {
         this.scoreB++;
+        this.netRippleLeft = 14;
         this.superA = Math.min(100, this.superA + 35);
       }
 
@@ -1109,6 +1170,7 @@
                 if (dx * dx + dy * dy < 1.15) {
                   this._knockOutPlayer(p, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 2, 5.2, 55);
                   p.shockTimer = 50;
+                  this._spawnHitText(p.x, p.y, p.z, 'ZAP!!', '#38bdf8');
                 }
               }
 
@@ -1146,6 +1208,7 @@
           if (p.role === 'gk' || p.stunTimer > 0) continue;
           if (Math.hypot(p.x - t.x, p.y - t.y) < 22) {
             this._knockOutPlayer(p, (Math.random() - 0.5) * 5.5, (Math.random() - 0.5) * 3.5, 7.2, 60);
+            this._spawnHitText(p.x, p.y, p.z, 'WHOOSH!', '#fde68a');
             this.audio.tornado();
           }
         }
@@ -1160,6 +1223,11 @@
     }
 
     _updateParticles() {
+      this.netRippleLeft *= 0.94;
+      this.netRippleRight *= 0.94;
+      if (this.netRippleLeft < 0.2) this.netRippleLeft = 0;
+      if (this.netRippleRight < 0.2) this.netRippleRight = 0;
+
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const pt = this.particles[i];
         pt.x += pt.vx;
@@ -1168,6 +1236,17 @@
         pt.vz -= GRAVITY * 0.6;
         pt.life--;
         if (pt.life <= 0) this.particles.splice(i, 1);
+      }
+
+      for (let i = this.bloodDecals.length - 1; i >= 0; i--) {
+        this.bloodDecals[i].life--;
+        if (this.bloodDecals[i].life <= 0) this.bloodDecals.splice(i, 1);
+      }
+
+      for (let i = this.hitTexts.length - 1; i >= 0; i--) {
+        this.hitTexts[i].z += 0.65;
+        this.hitTexts[i].life--;
+        if (this.hitTexts[i].life <= 0) this.hitTexts.splice(i, 1);
       }
     }
 
@@ -1355,17 +1434,18 @@
         return;
       }
 
-      // Draw Sky & Stadium
-      this._renderStadium(ctx);
+      // Draw Sky & Detailed Stadium
+      this.renderer.renderStadium(ctx, this);
 
       // World space
       ctx.save();
       ctx.translate(-Math.round(this.cameraX), 0);
 
-      this._renderPitch(ctx);
-      this._renderPuddles(ctx);
-      this._renderGoalBack(ctx, true);
-      this._renderGoalBack(ctx, false);
+      this.renderer.renderPitch(ctx, this);
+      this.renderer.renderBloodDecals(ctx, this.bloodDecals);
+      this.renderer.renderPuddles(ctx, this);
+      this.renderer.renderGoalBack(ctx, this, true);
+      this.renderer.renderGoalBack(ctx, this, false);
 
       // Depth-sorted entities (players + ball + tornadoes)
       const drawables = [];
@@ -1375,17 +1455,25 @@
       drawables.sort((a, b) => a.y - b.y);
 
       for (const d of drawables) {
-        if (d.type === 'player') this._renderPlayer(ctx, d.obj);
-        else if (d.type === 'ball') this._renderBall(ctx, d.obj);
-        else if (d.type === 'tornado') this._renderTornado(ctx, d.obj);
+        if (d.type === 'player') this.renderer.renderPlayer(ctx, this, d.obj);
+        else if (d.type === 'ball') this.renderer.renderBall(ctx, this, d.obj);
+        else if (d.type === 'tornado') this.renderer.renderTornado(ctx, this, d.obj);
       }
 
-      this._renderGoalFront(ctx, true);
-      this._renderGoalFront(ctx, false);
-      this._renderLightning(ctx);
-      this._renderParticles(ctx);
+      this.renderer.renderGoalFront(ctx, this, true);
+      this.renderer.renderGoalFront(ctx, this, false);
+      this.renderer.renderLightning(ctx, this);
+      this.renderer.renderParticles(ctx, this.particles);
+
+      // Comic impact popups (POW!, CRACK!, ZAP!)
+      for (const ht of this.hitTexts) {
+        this._drawPixelText(ctx, ht.text, ht.x, ht.y - ht.z, ht.color, 10);
+      }
 
       ctx.restore();
+
+      // Screen-space weather overlay (rain in Storm stadium)
+      this.renderer.renderWeatherOverlay(ctx, this);
 
       this._renderHUD(ctx);
       this._renderBanner(ctx);
