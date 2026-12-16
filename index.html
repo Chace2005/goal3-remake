@@ -364,6 +364,8 @@
     <!-- Translucent Arcade Controls Overlay (auto-shown in Fullscreen or via toggle) -->
     <div class="overlay-controls" id="overlayControls">
       <div class="overlay-top-bar">
+        <button class="ov-mini-btn" id="ovPracticeProf" style="display:none;">🔄 Profesión</button>
+        <button class="ov-mini-btn" id="ovPracticeBall" style="display:none;">⚽ Pelota</button>
         <button class="ov-mini-btn" id="ovTogglePad" title="Mostrar/Ocultar controles">👁 Controles</button>
         <button class="ov-mini-btn" id="ovPause">⏸ Pausa</button>
         <button class="ov-mini-btn" id="ovExitFull" style="display:none;">✕ Salir</button>
@@ -413,6 +415,7 @@
         <option value="1p">1P vs CPU (Partido)</option>
         <option value="2p">2P Local (Mismo teclado)</option>
         <option value="penalties">Tanda de Penales (1P vs CPU)</option>
+        <option value="practice">🥊 Práctica / Probar Movimientos</option>
       </select>
     </div>
     <div class="field">
@@ -436,8 +439,9 @@
       <label for="selStadium">Estadio / Clima</label>
       <select id="selStadium"></select>
     </div>
-    <div class="field">
+    <div class="field" style="display:flex; flex-direction:column; gap:6px;">
       <button id="btnStart" class="primary">▶ ¡JUGAR PARTIDO!</button>
+      <button id="btnPractice" style="background:linear-gradient(135deg,#0284c7,#38bdf8); color:#020617; font-weight:800; border:none;">🥊 PROBAR MOVIMIENTOS</button>
     </div>
   </div>
 
@@ -498,16 +502,35 @@
     selTeamB.addEventListener('change', updateHints);
     updateHints();
 
-    document.getElementById('btnStart').addEventListener('click', () => {
+    const ovPracticeProf = document.getElementById('ovPracticeProf');
+    const ovPracticeBall = document.getElementById('ovPracticeBall');
+
+    function launchGame(modeOverride) {
+      const m = modeOverride || selMode.value;
+      if (modeOverride) selMode.value = modeOverride;
+      const isPractice = m === 'practice';
+      ovPracticeProf.style.display = isPractice ? 'inline-flex' : 'none';
+      ovPracticeBall.style.display = isPractice ? 'inline-flex' : 'none';
       game.startMatch({
-        mode: selMode.value,
+        mode: m,
         difficulty: selDiff.value,
         teamAId: selTeamA.value,
         teamBId: selTeamB.value,
         stadiumId: selStadium.value
       });
       canvas.focus();
+    }
+
+    document.getElementById('btnStart').addEventListener('click', () => launchGame());
+    document.getElementById('btnPractice').addEventListener('click', () => launchGame('practice'));
+    ovPracticeProf.addEventListener('click', () => {
+      game.cyclePracticeProfession();
+      if (game.teamA) {
+        selTeamA.value = game.teamA.id;
+        updateHints();
+      }
     });
+    ovPracticeBall.addEventListener('click', () => game.recallBall());
 
     const btnMute = document.getElementById('btnMute');
     btnMute.addEventListener('click', () => {

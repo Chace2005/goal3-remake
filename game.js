@@ -149,11 +149,52 @@
         if (code === 'KeyP' && this.running && this.state !== 'gameover') {
           this.paused = !this.paused;
         }
+        if (this.mode === 'practice' && this.running && !this.paused) {
+          if (code === 'KeyR') this.recallBall();
+          if (code === 'KeyT') this.cyclePracticeProfession();
+        }
       });
 
       window.addEventListener('keyup', (e) => {
         this.keys[e.code] = false;
       });
+    }
+
+    recallBall() {
+      if (this.mode !== 'practice' || !this.ball) return;
+      const userP = this.players.find((pl) => pl.teamIdx === 0 && pl.controlled) || this.players[0];
+      if (!userP) return;
+      this.ball.owner = null;
+      this.ball.x = Math.min(PITCH_RIGHT - 40, userP.x + userP.facing * 24);
+      this.ball.y = userP.y;
+      this.ball.z = 8;
+      this.ball.vx = 0;
+      this.ball.vy = 0;
+      this.ball.vz = 1.5;
+      this.ball.superType = null;
+      this.ball.powerShot = false;
+      this.ball.pickupCooldown = 0;
+      this.superA = 100;
+      const oppGk = this.players.find((pl) => pl.teamIdx === 1 && pl.role === 'gk');
+      if (oppGk) oppGk.gkStamina = 100;
+      this.audio.pass();
+      this._spawnHitText(userP.x, userP.y, 16, '⚽ ¡PELOTA LISTA!', '#38bdf8');
+    }
+
+    cyclePracticeProfession() {
+      if (this.mode !== 'practice' || !window.TEAMS) return;
+      const idx = window.TEAMS.findIndex((t) => t.id === this.teamA.id);
+      const nextTeam = window.TEAMS[(idx + 1) % window.TEAMS.length];
+      this.teamA = nextTeam;
+      for (const pl of this.players) {
+        if (pl.teamIdx === 0) {
+          pl.team = nextTeam;
+          pl.name = nextTeam.roster[pl.memberIdx] || pl.name;
+        }
+      }
+      this.superA = 100;
+      this.audio.whistle();
+      this._showBanner(`${nextTeam.flag} ${nextTeam.name}`, `Súper: ${nextTeam.superName}`, nextTeam.superColor || '#facc15', 70);
     }
 
     setTouchInput(action, active) {
@@ -237,6 +278,14 @@
 
       if (this.mode === 'penalties') {
         this._startPenaltyMode();
+      } else if (this.mode === 'practice') {
+        this.superA = 100;
+        this.superB = 100;
+        this._setupHazards();
+        this._resetPositions(0);
+        this.state = 'playing';
+        this.stateTimer = 0;
+        this._showBanner('¡ZONA DE PRÁCTICA!', 'T: Cambiar Profesión · R: Traer Pelota', '#38bdf8', 110);
       } else {
         this._setupHazards();
         this._resetPositions(0);
@@ -318,6 +367,39 @@
       this.projectiles = [];
       const midX = PITCH_W / 2;
       const midY = (PITCH_TOP + PITCH_BOTTOM) / 2;
+
+      if (this.mode === 'practice') {
+        // Practice Arena: 1 controllable player + ball right in front + 2 sparring targets + opponent GK!
+        this.players = [
+          this._createPlayer(0, 'gk', 3, PITCH_LEFT + 28, midY),
+          this._createPlayer(0, 'st', 0, midX + 80, midY),
+          this._createPlayer(1, 'gk', 3, PITCH_RIGHT - 28, midY),
+          this._createPlayer(1, 'df', 2, midX + 210, midY - 46),
+          this._createPlayer(1, 'mf', 1, midX + 210, midY + 46)
+        ];
+        this.players[1].controlled = true;
+        this.ball = {
+          x: midX + 112,
+          y: midY,
+          z: 0,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          owner: null,
+          lastTouchTeam: 0,
+          superType: null,
+          powerShot: false,
+          superTimer: 0,
+          superOwnerTeam: -1,
+          curvePhase: 0,
+          curveDir: 1,
+          spin: 0,
+          trail: [],
+          pickupCooldown: 0
+        };
+        this.cameraX = Math.max(0, Math.min(PITCH_W - W, midX + 140 - W / 2));
+        return;
+      }
 
       let prevGkA = 100;
       let prevGkB = 100;
@@ -410,7 +492,7 @@
       let turbo = false;
 
       if (playerSlot === 0) {
-        if (this.mode === '1p' || this.mode === 'penalties') {
+        if (this.mode === '1p' || this.mode === 'penalties' || this.mode === 'practice') {
           if (this.keys['ArrowLeft'] || this.keys['KeyA']) dx -= 1;
           if (this.keys['ArrowRight'] || this.keys['KeyD']) dx += 1;
           if (this.keys['ArrowUp'] || this.keys['KeyW']) dy -= 1;
@@ -511,11 +593,17 @@
           if (p.z > 0) p.vz -= GRAVITY;
           else p.vz = 0;
         }
-        if (this.stateTimer <= 0) {
+        if (this.stateTimer <= 0 || (this.mode === 'practice' && this.stateTimer <= 82)) {
           const concedingTeam = this.ball.lastGoalTeam === 0 ? 1 : 0;
           this._resetPositions(concedingTeam, true);
-          this.state = 'kickoff';
-          this.stateTimer = 50;
+          if (this.mode === 'practice') {
+            this.state = 'playing';
+            this.stateTimer = 0;
+            this.superA = 100;
+          } else {
+            this.state = 'kickoff';
+            this.stateTimer = 50;
+          }
         }
         return;
       }
@@ -526,7 +614,7 @@
       }
 
       // Playing state
-      if (this.frame % 60 === 0 && this.timeLeft > 0) {
+      if (this.mode !== 'practice' && this.frame % 60 === 0 && this.timeLeft > 0) {
         this.timeLeft--;
         if (this.timeLeft <= 0) {
           this._endMatch();
@@ -534,8 +622,8 @@
         }
       }
 
-      // Passive super meter charge
-      this.superA = Math.min(100, this.superA + 0.045);
+      // Passive super meter charge (instant-ready in Practice mode!)
+      this.superA = Math.min(100, this.superA + (this.mode === 'practice' ? 0.9 : 0.045));
       this.superB = Math.min(100, this.superB + 0.045);
 
       this._assignControlledPlayers();
@@ -1438,104 +1526,195 @@
       const isLeft = p.teamIdx === 0;
       const attackDir = isLeft ? 1 : -1;
       const targetGoalX = isLeft ? PITCH_RIGHT : PITCH_LEFT;
-      const diffMult = this.difficulty === 'hard' ? 1.07 : 0.92;
-      const spd = 2.2 * p.team.stats.speed * diffMult;
+      const ownGoalX = isLeft ? PITCH_LEFT : PITCH_RIGHT;
+      const midY = (PITCH_TOP + PITCH_BOTTOM) / 2;
+      const diffMult = this.difficulty === 'hard' ? 1.1 : 0.96;
+      const spd = 2.35 * p.team.stats.speed * diffMult;
 
-      // If AI owns the ball
+      // PRACTICE MODE SPARRING AI: keep opponents near the player as active training targets!
+      if (this.mode === 'practice' && p.teamIdx === 1) {
+        const userP = this.players.find((pl) => pl.teamIdx === 0 && pl.controlled) || this.players[0];
+        if (this.ball.owner === p) {
+          // Gently pass back toward the middle so the user can test moves smoothly
+          if (p.aiCooldown <= 0) {
+            this._passBall(p, -1, (Math.random() - 0.5) * 0.5);
+            p.aiCooldown = 45;
+          }
+          return;
+        }
+        const orbitAngle = this.frame * 0.025 + p.memberIdx * 2.4;
+        const desiredX = Math.max(PITCH_LEFT + 140, Math.min(PITCH_RIGHT - 150, userP.x + 85 + Math.cos(orbitAngle) * 45));
+        const desiredY = Math.max(PITCH_TOP + 26, Math.min(PITCH_BOTTOM - 26, userP.y + Math.sin(orbitAngle) * 58));
+        const dx = desiredX - p.x;
+        const dy = desiredY - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        p.vx = d > 10 ? (dx / d) * 1.45 : 0;
+        p.vy = d > 10 ? (dy / d) * 1.25 : 0;
+        p.facing = userP.x >= p.x ? 1 : -1;
+        p.state = d > 10 ? 'run' : 'idle';
+        return;
+      }
+
+      // Subtle teammate separation so AI players NEVER bunch up or get stuck on each other
+      let sepX = 0;
+      let sepY = 0;
+      for (const m of this.players) {
+        if (m === p || m.teamIdx !== p.teamIdx || m.role === 'gk') continue;
+        const sx = p.x - m.x;
+        const sy = p.y - m.y;
+        const sd = Math.hypot(sx, sy);
+        if (sd > 0.1 && sd < 36) {
+          const push = (36 - sd) / 36;
+          sepX += (sx / sd) * push * 1.15;
+          sepY += (sy / sd) * push * 1.15;
+        }
+      }
+
+      // 1. IF AI OWNS THE BALL
       if (this.ball.owner === p) {
         const distToGoal = Math.abs(targetGoalX - p.x);
-        const goalMidY = (GOAL_TOP + GOAL_BOTTOM) / 2;
 
-        // Shoot when in range!
-        if (distToGoal < 235 && p.aiCooldown <= 0) {
+        // Shoot when in range (normal, Strong Shot, or Super Shot!)
+        if (distToGoal < 245 && p.aiCooldown <= 0) {
           const meter = p.teamIdx === 0 ? this.superA : this.superB;
-          const wantsSuper = meter >= 65 && Math.random() < (this.difficulty === 'hard' ? 0.55 : 0.3);
+          const wantsSuper = meter >= 60 && Math.random() < (this.difficulty === 'hard' ? 0.55 : 0.32);
+          const wantsStrong = !wantsSuper && Math.random() < (this.difficulty === 'hard' ? 0.55 : 0.35);
           if (wantsSuper && p.z === 0) {
-            p.vz = 5.2;
+            p.vz = 5.3;
             p.state = 'jump';
             this.audio.jump();
             p.aiCooldown = 14;
             return;
           }
-          this._shootBall(p, attackDir, (Math.random() - 0.5) * 0.9, wantsSuper, p.z > 6);
-          p.aiCooldown = 35;
+          this._shootBall(p, attackDir, (Math.random() - 0.5) * 0.9, wantsSuper, p.z > 6, wantsStrong);
+          p.aiCooldown = 34;
           return;
         }
 
-        // If jumping with ball, shoot mid-air super!
-        if (p.z > 10 && distToGoal < 260) {
+        // Mid-air volley/super shoot if jumping with ball
+        if (p.z > 10 && distToGoal < 270) {
           const meter = p.teamIdx === 0 ? this.superA : this.superB;
-          this._shootBall(p, attackDir, (Math.random() - 0.5) * 0.6, meter >= 45, true);
-          p.aiCooldown = 40;
+          this._shootBall(p, attackDir, (Math.random() - 0.5) * 0.6, meter >= 55, true, true);
+          p.aiCooldown = 38;
           return;
         }
 
-        // Pass if heavily pressured
+        // Pass or evade if pressured by an opponent
         const nearestOpp = this._findNearestOpponent(p);
-        if (nearestOpp && Math.hypot(nearestOpp.x - p.x, nearestOpp.y - p.y) < 34 && Math.random() < 0.05) {
-          this._passBall(p, attackDir, 0);
-          p.aiCooldown = 25;
-          return;
+        let evadeY = 0;
+        if (nearestOpp) {
+          const oppDist = Math.hypot(nearestOpp.x - p.x, nearestOpp.y - p.y);
+          if (oppDist < 42 && p.aiCooldown <= 0 && Math.random() < 0.08) {
+            this._passBall(p, attackDir, 0);
+            p.aiCooldown = 26;
+            return;
+          }
+          if (oppDist < 68) {
+            evadeY = p.y >= nearestOpp.y ? 0.85 : -0.85;
+          }
         }
 
-        // Dribble toward opponent goal
-        const dy = Math.sign(goalMidY - p.y) * (Math.abs(goalMidY - p.y) > 22 ? 0.6 : 0);
-        p.vx = attackDir * spd * 0.9;
-        p.vy = dy * spd * 0.65;
+        // Smart dribble toward goal, weaving around blockers
+        const goalDy = Math.abs(midY - p.y) > 26 ? Math.sign(midY - p.y) * 0.55 : 0;
+        p.vx = attackDir * spd * 0.95 + sepX * 0.4;
+        p.vy = (evadeY !== 0 ? evadeY : goalDy) * spd * 0.72 + sepY * 0.4;
         p.facing = attackDir;
         p.state = 'run';
         return;
       }
 
-      // Without ball: check if closest non-GK teammate to ball -> chase ball
-      const mates = this.players.filter((m) => m.teamIdx === p.teamIdx && m.role !== 'gk' && m.stunTimer === 0);
+      // 2. WITHOUT THE BALL: Active Chasing, Pressing, or Dynamic Off-Ball Support Runs!
+      const mates = this.players.filter((m) => m.teamIdx === p.teamIdx && m.role !== 'gk' && m.stunTimer === 0 && m.shockTimer === 0);
       mates.sort((a, b) => Math.hypot(a.x - this.ball.x, a.y - this.ball.y) - Math.hypot(b.x - this.ball.x, b.y - this.ball.y));
-      const isChaser = mates[0] === p || (this.ball.owner && this.ball.owner.teamIdx !== p.teamIdx && mates[1] === p && Math.hypot(p.x - this.ball.x, p.y - this.ball.y) < 120);
 
-      if (isChaser && (!this.ball.owner || this.ball.owner.teamIdx !== p.teamIdx)) {
-        const dx = this.ball.x - p.x;
-        const dy = this.ball.y - p.y;
+      const ownTeamHasBall = !!(this.ball.owner && this.ball.owner.teamIdx === p.teamIdx);
+      const oppTeamHasBall = !!(this.ball.owner && this.ball.owner.teamIdx !== p.teamIdx);
+      const ballFree = !this.ball.owner;
+      const rank = mates.indexOf(p);
+
+      // Chase loose ball or actively press opponent ball-carrier!
+      const shouldChase = (!ownTeamHasBall) && (
+        rank === 0 ||
+        (rank === 1 && (ballFree || Math.hypot(p.x - this.ball.x, p.y - this.ball.y) < 165))
+      );
+
+      if (shouldChase) {
+        // Predict slightly ahead of moving ball
+        const leadX = this.ball.x + this.ball.vx * 6;
+        const leadY = this.ball.y + this.ball.vy * 5;
+        const dx = leadX - p.x;
+        const dy = leadY - p.y;
         const dist = Math.hypot(dx, dy) || 1;
-        p.vx = (dx / dist) * spd;
-        p.vy = (dy / dist) * spd * 0.8;
+        const chaseBoost = rank === 0 ? 1.06 : 0.94;
+        p.vx = (dx / dist) * spd * chaseBoost + sepX;
+        p.vy = (dy / dist) * spd * 0.85 * chaseBoost + sepY;
         p.facing = dx >= 0 ? 1 : -1;
         p.state = 'run';
 
-        // AI tackles/punches opponent with the ball!
-        if (this.ball.owner && this.ball.owner.teamIdx !== p.teamIdx && dist < 34 && p.aiCooldown <= 0 && p.z === 0) {
-          const aggro = this.difficulty === 'hard' ? 0.08 : 0.035;
+        // AI tackles, punches, or jumps to intercept opponent with the ball!
+        if (oppTeamHasBall && dist < 38 && p.aiCooldown <= 0 && p.z === 0) {
+          const aggro = this.difficulty === 'hard' ? 0.11 : 0.05;
           if (Math.random() < aggro) {
-            p.state = Math.random() < 0.5 ? 'tackle' : 'punch';
-            p.stateTimer = 15;
-            p.vx = p.facing * 4.2;
-            p.aiCooldown = 48;
-            this.audio.punch();
+            const r = Math.random();
+            if (r < 0.45) {
+              p.state = 'tackle';
+              p.stateTimer = 20;
+              p.vx = p.facing * 4.5;
+              p.vy = (dy / dist) * 1.8;
+              this.audio.kick();
+            } else {
+              p.state = 'punch';
+              p.stateTimer = 22;
+              p.vx = p.facing * 3.1;
+              this.audio.punch();
+            }
+            p.aiCooldown = 44;
           }
         }
         return;
       }
 
-      // Support / Formation positioning
-      const ballRatio = (this.ball.x - PITCH_LEFT) / (PITCH_RIGHT - PITCH_LEFT);
-      let targetX = p.homeX + (ballRatio - 0.5) * 360;
-      if (this.ball.owner && this.ball.owner.teamIdx === p.teamIdx) {
-        targetX += attackDir * 110;
+      // 3. DYNAMIC OFF-BALL MOVEMENT (never freeze idle!)
+      // Subtle organic weave so teammates always look alive and open passing lanes
+      const weaveX = Math.sin(this.frame * 0.032 + p.memberIdx * 2.1) * 26;
+      const weaveY = Math.cos(this.frame * 0.04 + p.memberIdx * 1.7) * 24;
+      let targetX = this.ball.x;
+      let targetY = midY;
+
+      if (ownTeamHasBall) {
+        // Offensive support runs: spread into wide lanes & make forward runs ahead of the ball!
+        const laneOffset = p.role === 'df' ? -95 : (p.role === 'mf' ? 75 : 155);
+        const yLane = p.memberIdx % 2 === 0 ? midY - 78 : midY + 78;
+        targetX = this.ball.x + attackDir * laneOffset + weaveX;
+        targetY = yLane + weaveY;
+      } else {
+        // Defensive cover: drop between ball and own goal, marking lanes!
+        const coverRatio = p.role === 'df' ? 0.32 : (p.role === 'mf' ? 0.56 : 0.72);
+        targetX = ownGoalX + (this.ball.x - ownGoalX) * coverRatio + weaveX * 0.6;
+        const yMark = p.role === 'df'
+          ? midY + (this.ball.y - midY) * 0.55
+          : (p.memberIdx % 2 === 0 ? PITCH_TOP + 58 : PITCH_BOTTOM - 58);
+        targetY = yMark + weaveY * 0.7;
       }
-      targetX = Math.max(PITCH_LEFT + 70, Math.min(PITCH_RIGHT - 70, targetX));
-      const targetY = Math.max(PITCH_TOP + 20, Math.min(PITCH_BOTTOM - 20, p.homeY + (this.ball.y - 190) * 0.35));
+
+      targetX = Math.max(PITCH_LEFT + 72, Math.min(PITCH_RIGHT - 72, targetX));
+      targetY = Math.max(PITCH_TOP + 22, Math.min(PITCH_BOTTOM - 22, targetY));
 
       const dx = targetX - p.x;
       const dy = targetY - p.y;
       const dist = Math.hypot(dx, dy);
-      if (dist > 14) {
-        p.vx = (dx / dist) * spd * 0.85;
-        p.vy = (dy / dist) * spd * 0.7;
-        p.facing = dx >= 0 ? 1 : -1;
+
+      if (dist > 8) {
+        const moveScale = Math.min(1, dist / 28);
+        p.vx = (dx / dist) * spd * 0.92 * moveScale + sepX;
+        p.vy = (dy / dist) * spd * 0.78 * moveScale + sepY;
+        p.facing = Math.abs(dx) > 6 ? (dx >= 0 ? 1 : -1) : (this.ball.x >= p.x ? 1 : -1);
         p.state = 'run';
       } else {
-        p.vx *= 0.7;
-        p.vy *= 0.7;
-        p.state = 'idle';
+        p.vx = sepX * 0.6;
+        p.vy = sepY * 0.6;
+        p.facing = this.ball.x >= p.x ? 1 : -1;
+        p.state = Math.hypot(p.vx, p.vy) > 0.2 ? 'run' : 'idle';
       }
     }
 
@@ -2769,10 +2948,15 @@
       }
 
       // --- CENTER SCORE & CLOCK ---
-      const mins = Math.floor(this.timeLeft / 60);
-      const secs = String(this.timeLeft % 60).padStart(2, '0');
-      this._drawPixelText(ctx, `${this.scoreA} - ${this.scoreB}`, W / 2, 16, '#facc15', 15);
-      this._drawPixelText(ctx, `${mins}:${secs}`, W / 2, 31, '#cbd5e1', 10);
+      if (this.mode === 'practice') {
+        this._drawPixelText(ctx, `PRÁCTICA`, W / 2, 15, '#38bdf8', 11);
+        this._drawPixelText(ctx, `GOLES: ${this.scoreA} · ∞`, W / 2, 30, '#facc15', 9);
+      } else {
+        const mins = Math.floor(this.timeLeft / 60);
+        const secs = String(this.timeLeft % 60).padStart(2, '0');
+        this._drawPixelText(ctx, `${this.scoreA} - ${this.scoreB}`, W / 2, 16, '#facc15', 15);
+        this._drawPixelText(ctx, `${mins}:${secs}`, W / 2, 31, '#cbd5e1', 10);
+      }
 
       // --- TEAM B (RIGHT) ---
       ctx.fillStyle = this.teamB.jersey;
@@ -2875,6 +3059,37 @@
         ctx.stroke();
       }
       ctx.restore();
+
+      // --- PRACTICE MODE LIVE MOVE GUIDE ---
+      if (this.mode === 'practice') {
+        const profAir = {
+          firefighter: 'Giro Hacha / Latigazo Manguera',
+          doctor: 'Lanza Bisturí Giratorio',
+          builder: 'Giro de Maza en Picada',
+          chef: 'Sartenazo Aéreo Giratorio',
+          police: 'Disparo Táctico con Pistola',
+          electrician: 'Descarga Eléctrica Aérea'
+        }[this.teamA.profession] || 'Ataque Aéreo';
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+        ctx.fillRect(6, H - 58, 258, 52);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(6, H - 58, 258, 52);
+
+        ctx.font = 'bold 8px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#facc15';
+        ctx.fillText(`${this.teamA.flag} ${this.teamA.name}  [T: Cambiar · R: Pelota]`, 12, H - 46);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillText(`Con balón: Mantener A/Z = Fuerte / Súper`, 12, H - 34);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`Aire + A/Z: ${profAir}`, 12, H - 22);
+        ctx.fillStyle = '#fb923c';
+        ctx.fillText(`Aire + B/X: Giratoria / Rodillazo / Voladora`, 12, H - 10);
+        ctx.restore();
+      }
     }
 
     _renderPenalties(ctx) {
