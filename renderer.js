@@ -301,41 +301,111 @@
       }
     }
 
+    renderScorchMarks(ctx, marks) {
+      for (const m of marks) {
+        const a = Math.min(0.7, m.life / 160);
+        ctx.fillStyle = `rgba(15, 23, 42, ${a})`;
+        ctx.beginPath();
+        ctx.ellipse(m.x, m.y, 18, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(51, 65, 85, ${a * 0.7})`;
+        ctx.beginPath();
+        ctx.ellipse(m.x, m.y, 11, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     renderPuddles(ctx, game) {
+      const f = game.frame;
       for (const pud of game.puddles) {
         ctx.save();
-        // Muddy outer rim
+        // Wet dark mud halo
         ctx.beginPath();
-        ctx.ellipse(pud.x, pud.y, pud.rx + 4, pud.ry + 2.5, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(78, 52, 34, 0.78)';
+        ctx.ellipse(pud.x, pud.y, pud.rx + 6, pud.ry + 3.5, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(67, 44, 28, 0.65)';
         ctx.fill();
 
-        // Reflective water core
+        // Deep-to-turquoise reflective water gradient
+        const grad = ctx.createRadialGradient(
+          pud.x - pud.rx * 0.22, pud.y - pud.ry * 0.25, 4,
+          pud.x, pud.y, pud.rx
+        );
+        if (pud.electrified > 0 && (f >> 1) % 2 === 0) {
+          grad.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+          grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.9)');
+          grad.addColorStop(1, 'rgba(2, 132, 199, 0.8)');
+        } else {
+          grad.addColorStop(0, 'rgba(56, 189, 248, 0.72)');
+          grad.addColorStop(0.55, 'rgba(29, 78, 216, 0.76)');
+          grad.addColorStop(1, 'rgba(15, 23, 42, 0.82)');
+        }
         ctx.beginPath();
         ctx.ellipse(pud.x, pud.y, pud.rx, pud.ry, 0, 0, Math.PI * 2);
-        if (pud.telegraph > 0 && (game.frame >> 2) % 2 === 0) {
-          ctx.fillStyle = '#fde047';
-        } else {
-          ctx.fillStyle = 'rgba(30, 58, 118, 0.82)';
-        }
+        ctx.fillStyle = grad;
         ctx.fill();
 
-        // Animated water glint & rain ripples
-        ctx.strokeStyle = pud.telegraph > 0 ? '#ffffff' : 'rgba(147, 197, 253, 0.55)';
-        ctx.lineWidth = 1;
-        const rippleR = ((game.frame * 0.6 + pud.x) % pud.rx);
+        // Animated water surface shimmer streaks
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.32)';
+        const shim = Math.sin(f * 0.08 + pud.x) * 6;
         ctx.beginPath();
-        ctx.ellipse(pud.x, pud.y, rippleR, rippleR * (pud.ry / pud.rx), 0, 0, Math.PI * 2);
+        ctx.ellipse(pud.x - 10 + shim, pud.y - 4, pud.rx * 0.36, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(pud.x + 12 - shim * 0.6, pud.y + 4, pud.rx * 0.22, 1.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dual concentric rain ripples
+        ctx.strokeStyle = pud.electrified > 0 ? '#fef08a' : 'rgba(186, 230, 253, 0.55)';
+        ctx.lineWidth = 1.1;
+        for (let rIdx = 0; rIdx < 2; rIdx++) {
+          const prog = ((f * 0.55 + pud.x + rIdx * 24) % pud.rx) / pud.rx;
+          ctx.globalAlpha = 1 - prog;
+          ctx.beginPath();
+          ctx.ellipse(pud.x + (rIdx ? 10 : -8), pud.y + (rIdx ? 3 : -2), prog * pud.rx * 0.65, prog * pud.ry * 0.65, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // Crackling electric arcs across electrified water!
+        if (pud.electrified > 0) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          for (let a = 0; a < 3; a++) {
+            const x1 = pud.x + (Math.random() - 0.5) * pud.rx * 1.4;
+            const y1 = pud.y + (Math.random() - 0.5) * pud.ry * 1.2;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1 + (Math.random() - 0.5) * 18, y1 + (Math.random() - 0.5) * 10);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    renderLightningTargets(ctx, game) {
+      const f = game.frame;
+      for (const lt of game.lightningTargets) {
+        const prog = 1 - lt.timer / lt.maxTimer;
+        ctx.save();
+        // Pulsing danger zone ellipse on the grass
+        ctx.strokeStyle = (f >> 2) % 2 === 0 ? '#fde047' : '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(lt.x, lt.y, 26 * (1 - prog * 0.35), 11 * (1 - prog * 0.35), 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Rising electric warning sparks during telegraph
-        if (pud.telegraph > 0) {
-          for (let i = 0; i < 4; i++) {
-            const sx = pud.x + Math.sin(game.frame * 0.4 + i * 2) * (pud.rx * 0.7);
-            const sy = pud.y - ((game.frame * 2 + i * 11) % 28);
-            ctx.fillStyle = '#38bdf8';
-            ctx.fillRect(Math.round(sx), Math.round(sy), 2, 4);
-          }
+        ctx.fillStyle = `rgba(56, 189, 248, ${0.15 + prog * 0.35})`;
+        ctx.beginPath();
+        ctx.ellipse(lt.x, lt.y, 20, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rising static sparks telegraphing the strike
+        for (let i = 0; i < 4; i++) {
+          const sx = lt.x + Math.sin(f * 0.45 + i * 1.7) * 14;
+          const sy = lt.y - ((f * 2.5 + i * 10) % 34);
+          ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#38bdf8';
+          ctx.fillRect(Math.round(sx), Math.round(sy), 2, 4);
         }
         ctx.restore();
       }
@@ -1158,97 +1228,176 @@
           ctx.stroke();
         }
       } else {
-        // Detailed shaded soccer ball with rotating pentagon patches!
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath(); ctx.arc(x, by, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#f8fafc';
-        ctx.beginPath(); ctx.arc(x, by, 5, 0, Math.PI * 2); ctx.fill();
-        // Subtle spherical lower shadow
-        ctx.fillStyle = '#cbd5e1';
-        ctx.beginPath(); ctx.arc(x + 1, by + 1.5, 4, 0, Math.PI); ctx.fill();
+        // 3D Radial-shaded soccer ball + speed aura when kicked fast!
+        const speed = Math.hypot(b.vx, b.vy);
+        if (speed > 4.8) {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+          ctx.beginPath(); ctx.arc(x - b.vx * 0.6, by - b.vy * 0.4, 8.5, 0, Math.PI * 2); ctx.fill();
+        }
+        const bGrad = ctx.createRadialGradient(x - 2, by - 2.5, 1, x, by, 6.2);
+        bGrad.addColorStop(0, '#ffffff');
+        bGrad.addColorStop(0.7, '#e2e8f0');
+        bGrad.addColorStop(1, '#94a3b8');
+        ctx.fillStyle = bGrad;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(x, by, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
         // Rotating pentagon panels
-        const p1x = Math.round(Math.cos(b.spin) * 2.5);
-        const p1y = Math.round(Math.sin(b.spin) * 1.5);
-        const p2x = Math.round(Math.cos(b.spin + 2.4) * 3);
-        const p2y = Math.round(Math.sin(b.spin + 2.4) * 2.5);
-        ctx.fillStyle = '#111827';
-        ctx.fillRect(x + p1x - 1, by + p1y - 1, 3, 3);
-        ctx.fillRect(x + p2x - 1, by + p2y - 1, 2, 2);
-        // Specular highlight
+        ctx.fillStyle = '#0f172a';
+        for (let k = 0; k < 3; k++) {
+          const ang = b.spin + k * 2.1;
+          const px = x + Math.cos(ang) * 2.9;
+          const py = by + Math.sin(ang) * 2.2;
+          ctx.beginPath(); ctx.arc(px, py, 1.5, 0, Math.PI * 2); ctx.fill();
+        }
+        // Crisp glossy specular dot
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - 3, by - 3, 2, 2);
+        ctx.beginPath(); ctx.arc(x - 2.2, by - 2.2, 1.3, 0, Math.PI * 2); ctx.fill();
       }
     }
 
     renderTornado(ctx, game, t) {
       const x = Math.round(t.x);
       const y = Math.round(t.y);
+      const f = game.frame;
 
-      // Swirling dust base shadow on sand
-      ctx.fillStyle = 'rgba(120, 53, 15, 0.42)';
+      ctx.save();
+      // Churning sand/dust vortex base on the pitch
+      const baseGrad = ctx.createRadialGradient(x, y + 2, 4, x, y + 2, 28);
+      baseGrad.addColorStop(0, 'rgba(120, 53, 15, 0.65)');
+      baseGrad.addColorStop(0.6, 'rgba(217, 119, 6, 0.35)');
+      baseGrad.addColorStop(1, 'rgba(217, 119, 6, 0)');
+      ctx.fillStyle = baseGrad;
       ctx.beginPath();
-      ctx.ellipse(x, y + 2, 18, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 2, 28, 11, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 14-layer detailed shaded funnel
-      for (let i = 0; i < 14; i++) {
-        const w = 8 + i * 3.4;
-        const sway = Math.sin(t.phase * 1.1 + i * 0.52) * (2.2 + i * 0.7);
-        const ry = y - i * 5 - 2;
-        // Dark back edge
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(100, 116, 139, 0.82)' : 'rgba(148, 163, 184, 0.78)';
-        ctx.fillRect(Math.round(x - w / 2 + sway), ry, Math.round(w), 5);
-        // Bright sunlit wind streak
-        ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
-        ctx.fillRect(Math.round(x - w / 3 + sway), ry + 1, Math.round(w * 0.45), 2);
+      // Swirling dust ring at ground level
+      ctx.strokeStyle = 'rgba(254, 243, 199, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, 14 + (f % 8), 5 + (f % 4) * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 18-layer smooth elliptical helical funnel!
+      for (let i = 0; i < 18; i++) {
+        const ratio = i / 17;
+        const rx = 5 + Math.pow(ratio, 1.28) * 29;
+        const ry = 2.4 + ratio * 5.2;
+        const sway = Math.sin(t.phase * 1.15 + i * 0.42) * (2.5 + i * 0.65);
+        const cx = x + sway;
+        const cy = y - i * 4.5 - 2;
+
+        // Translucent wind body
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(148, 163, 184, ${0.42 + ratio * 0.25})`
+          : `rgba(203, 213, 225, ${0.38 + ratio * 0.28})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Spinning bright wind ribbon streak
+        const arcStart = (t.phase * 2.2 + i * 0.6) % (Math.PI * 2);
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx * 0.92, ry * 0.85, 0, arcStart, arcStart + 1.5);
+        ctx.stroke();
       }
 
-      // Orbiting rocks & sand debris!
-      for (let i = 0; i < 6; i++) {
-        const ang = t.phase * 1.8 + i * 1.1;
-        const h = ((game.frame * 1.4 + i * 13) % 64);
-        const rad = 10 + h * 0.35;
+      // Dark swirling storm cloud cap at top of funnel
+      const topSway = Math.sin(t.phase * 1.15 + 17 * 0.42) * 13;
+      ctx.fillStyle = 'rgba(51, 65, 85, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(x + topSway, y - 82, 34, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 10 orbiting rocks, sand clumps & leaves in 3D spiral!
+      for (let i = 0; i < 10; i++) {
+        const ang = t.phase * 2.1 + i * 0.75;
+        const h = ((f * 1.6 + i * 9) % 78);
+        const rad = 8 + h * 0.44;
         const dx = x + Math.cos(ang) * rad;
         const dy = y - h - 4 + Math.sin(ang) * 4;
-        ctx.fillStyle = i % 2 === 0 ? '#78350f' : '#fde68a';
-        ctx.fillRect(Math.round(dx), Math.round(dy), 3, 2);
+        ctx.fillStyle = i % 3 === 0 ? '#78350f' : i % 3 === 1 ? '#fde68a' : '#475569';
+        ctx.fillRect(Math.round(dx), Math.round(dy), i % 2 === 0 ? 3 : 2, 2);
       }
+      ctx.restore();
     }
 
     renderLightning(ctx, game) {
       for (const bolt of game.lightningBolts) {
-        // Screen flash on first frames
-        if (bolt.life > 17) {
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.25)';
+        const alpha = Math.min(1, bolt.life / 12);
+        ctx.save();
+        // Dramatic storm sky flash on initial strike frames
+        if (bolt.life > 19) {
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.3)';
           ctx.fillRect(game.cameraX, 0, this.cfg.W, this.cfg.H);
         }
-        // Outer cyan glow
+
+        const drawPath = () => {
+          ctx.beginPath();
+          if (bolt.pts && bolt.pts.length > 1) {
+            ctx.moveTo(bolt.pts[0][0], bolt.pts[0][1]);
+            for (let i = 1; i < bolt.pts.length; i++) ctx.lineTo(bolt.pts[i][0], bolt.pts[i][1]);
+          }
+        };
+
+        // Wide outer electric blue aura
+        ctx.globalAlpha = alpha * 0.45;
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 12;
+        drawPath();
+        ctx.stroke();
+
+        // Mid cyan glow
+        ctx.globalAlpha = alpha * 0.85;
         ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        let lx = bolt.x;
-        let ly = 0;
-        const pts = [[lx, ly]];
-        while (ly < bolt.y) {
-          ly += 18;
-          lx = bolt.x + (Math.random() - 0.5) * 24;
-          pts.push([lx, Math.min(ly, bolt.y)]);
-        }
-        ctx.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.lineWidth = 6;
+        drawPath();
         ctx.stroke();
 
-        // Inner white core
+        // Blinding white core
+        ctx.globalAlpha = alpha;
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.4;
+        drawPath();
         ctx.stroke();
 
-        // Impact electric ring at puddle
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2;
+        // Side lightning branches!
+        if (bolt.branches) {
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 2;
+          for (const br of bolt.branches) {
+            ctx.beginPath();
+            ctx.moveTo(br[0], br[1]);
+            ctx.lineTo((br[0] + br[2]) / 2 + (Math.random() - 0.5) * 8, (br[1] + br[3]) / 2);
+            ctx.lineTo(br[2], br[3]);
+            ctx.stroke();
+          }
+        }
+
+        // Ground impact electric flare
+        ctx.fillStyle = `rgba(254, 249, 195, ${alpha * 0.85})`;
         ctx.beginPath();
-        ctx.ellipse(bolt.x, bolt.y, (24 - bolt.life) * 2.2, (24 - bolt.life) * 0.9, 0, 0, Math.PI * 2);
+        ctx.ellipse(bolt.x, bolt.y, 16 * alpha, 7 * alpha, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    renderShockwaves(ctx, shockwaves) {
+      for (const sw of shockwaves) {
+        const alpha = sw.life / sw.maxLife;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = 2.2 * alpha + 0.6;
+        ctx.beginPath();
+        ctx.ellipse(sw.x, sw.y - sw.z, sw.r, sw.r * 0.55, 0, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
       }
     }
 

@@ -2,13 +2,13 @@
 (() => {
   const W = 640;
   const H = 360;
-  const PITCH_W = 1520;
+  const PITCH_W = 2080;
   const PITCH_LEFT = 56;
   const PITCH_RIGHT = PITCH_W - 56;
-  const PITCH_TOP = 118;
-  const PITCH_BOTTOM = 338;
-  const GOAL_TOP = 184;
-  const GOAL_BOTTOM = 272;
+  const PITCH_TOP = 116;
+  const PITCH_BOTTOM = 342;
+  const GOAL_TOP = 186;
+  const GOAL_BOTTOM = 274;
   const GOAL_HEIGHT = 50;
   const GOAL_DEPTH = 38;
   const GRAVITY = 0.34;
@@ -26,7 +26,7 @@
 
       this.keys = {};
       this.justPressed = {};
-      this.touchState = { dx: 0, dy: 0, shoot: false, pass: false, jump: false };
+      this.touchState = { dx: 0, dy: 0, shoot: false, pass: false, jump: false, turbo: false };
 
       this.mode = '1p'; // '1p' | '2p' | 'penalties'
       this.difficulty = 'normal'; // 'normal' | 'hard'
@@ -56,14 +56,17 @@
       this.players = [];
       this.ball = null;
       this.particles = [];
+      this.shockwaves = [];
       this.bloodDecals = [];
+      this.scorchMarks = [];
       this.hitTexts = [];
       this.puddles = [];
+      this.lightningTargets = [];
       this.lightningBolts = [];
       this.tornadoes = [];
       this.netRippleLeft = 0;
       this.netRippleRight = 0;
-      this.hazardTimer = 260;
+      this.hazardTimer = 180;
       this.frame = 0;
       this.lastTime = 0;
       this.accumulator = 0;
@@ -184,6 +187,9 @@
       if (action === 'switch') {
         if (active) this.justPressed['_TOUCH_SWITCH'] = true;
       }
+      if (action === 'turbo') {
+        this.touchState.turbo = active;
+      }
     }
 
     startMatch({ mode, difficulty, teamAId, teamBId, stadiumId }) {
@@ -201,8 +207,11 @@
       this.superB = 50;
       this.timeLeft = MATCH_SECONDS;
       this.particles = [];
+      this.shockwaves = [];
       this.bloodDecals = [];
+      this.scorchMarks = [];
       this.hitTexts = [];
+      this.lightningTargets = [];
       this.lightningBolts = [];
       this.netRippleLeft = 0;
       this.netRippleRight = 0;
@@ -229,20 +238,24 @@
     _setupHazards() {
       this.puddles = [];
       this.tornadoes = [];
+      this.lightningTargets = [];
       this.lightningBolts = [];
-      this.hazardTimer = 220;
+      this.scorchMarks = [];
+      this.hazardTimer = 170;
 
       if (this.stadium.hazard === 'lightning') {
         this.puddles = [
-          { x: 380, y: 185, rx: 46, ry: 18, telegraph: 0 },
-          { x: 760, y: 278, rx: 52, ry: 20, telegraph: 0 },
-          { x: 1140, y: 192, rx: 46, ry: 18, telegraph: 0 },
-          { x: 760, y: 168, rx: 40, ry: 16, telegraph: 0 }
+          { x: 420, y: 195, rx: 52, ry: 20, electrified: 0 },
+          { x: 840, y: 288, rx: 58, ry: 22, electrified: 0 },
+          { x: 1040, y: 175, rx: 48, ry: 18, electrified: 0 },
+          { x: 1260, y: 265, rx: 54, ry: 20, electrified: 0 },
+          { x: 1640, y: 198, rx: 52, ry: 20, electrified: 0 }
         ];
       } else if (this.stadium.hazard === 'tornado') {
         this.tornadoes = [
-          { x: 520, y: 205, vx: 0.9, vy: 0.45, phase: 0 },
-          { x: 1000, y: 268, vx: -0.8, vy: -0.48, phase: 2.1 }
+          { x: 560, y: 205, vx: 0.95, vy: 0.45, phase: 0 },
+          { x: 1040, y: 278, vx: -0.85, vy: -0.48, phase: 2.1 },
+          { x: 1520, y: 195, vx: 0.78, vy: 0.52, phase: 4.0 }
         ];
       }
     }
@@ -282,15 +295,15 @@
 
       this.players = [
         // Team A (Left -> attacks Right)
-        this._createPlayer(0, 'gk', 3, PITCH_LEFT + 28, midY),
-        this._createPlayer(0, 'df', 2, midX - 340, midY - 52),
-        this._createPlayer(0, 'mf', 1, midX - 165, midY + 62),
-        this._createPlayer(0, 'st', 0, midX - (kickoffTeam === 0 ? 22 : 85), midY),
+        this._createPlayer(0, 'gk', 3, PITCH_LEFT + 30, midY),
+        this._createPlayer(0, 'df', 2, midX - 480, midY - 58),
+        this._createPlayer(0, 'mf', 1, midX - 230, midY + 66),
+        this._createPlayer(0, 'st', 0, midX - (kickoffTeam === 0 ? 24 : 95), midY),
         // Team B (Right -> attacks Left)
-        this._createPlayer(1, 'gk', 3, PITCH_RIGHT - 28, midY),
-        this._createPlayer(1, 'df', 2, midX + 340, midY + 52),
-        this._createPlayer(1, 'mf', 1, midX + 165, midY - 62),
-        this._createPlayer(1, 'st', 0, midX + (kickoffTeam === 1 ? 22 : 85), midY)
+        this._createPlayer(1, 'gk', 3, PITCH_RIGHT - 30, midY),
+        this._createPlayer(1, 'df', 2, midX + 480, midY + 58),
+        this._createPlayer(1, 'mf', 1, midX + 230, midY - 66),
+        this._createPlayer(1, 'st', 0, midX + (kickoffTeam === 1 ? 24 : 95), midY)
       ];
 
       this.players[3].controlled = true;
@@ -354,6 +367,7 @@
       let pass = false;
       let jump = false;
       let switchBtn = false;
+      let turbo = false;
 
       if (playerSlot === 0) {
         if (this.mode === '1p' || this.mode === 'penalties') {
@@ -364,11 +378,12 @@
           shoot = !!(this.justPressed['KeyZ'] || this.justPressed['KeyF'] || this.justPressed['_TOUCH_SHOOT']);
           pass = !!(this.justPressed['KeyX'] || this.justPressed['KeyG'] || this.justPressed['_TOUCH_PASS']);
           jump = !!(this.justPressed['KeyC'] || this.justPressed['KeyH'] || this.justPressed['Space'] || this.justPressed['_TOUCH_JUMP']);
-          switchBtn = !!(this.justPressed['ShiftLeft'] || this.justPressed['KeyV'] || this.justPressed['_TOUCH_SWITCH']);
+          switchBtn = !!(this.justPressed['KeyV'] || this.justPressed['KeyQ'] || this.justPressed['_TOUCH_SWITCH']);
+          turbo = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.keys['KeyE'] || this.touchState.turbo);
           if (this.touchState.dx !== 0) dx = this.touchState.dx;
           if (this.touchState.dy !== 0) dy = this.touchState.dy;
         } else {
-          // 2P: Player 1 = WASD + F/G/H
+          // 2P: Player 1 = WASD + F/G/H + ShiftLeft/E (Turbo)
           if (this.keys['KeyA']) dx -= 1;
           if (this.keys['KeyD']) dx += 1;
           if (this.keys['KeyW']) dy -= 1;
@@ -377,9 +392,10 @@
           pass = !!this.justPressed['KeyG'];
           jump = !!(this.justPressed['KeyH'] || this.justPressed['Space']);
           switchBtn = !!this.justPressed['KeyQ'];
+          turbo = !!(this.keys['ShiftLeft'] || this.keys['KeyE']);
         }
       } else if (playerSlot === 1 && this.mode === '2p') {
-        // 2P: Player 2 = Arrows + J/K/L (or Numpad 1/2/3)
+        // 2P: Player 2 = Arrows + J/K/L + ShiftRight/O (Turbo)
         if (this.keys['ArrowLeft']) dx -= 1;
         if (this.keys['ArrowRight']) dx += 1;
         if (this.keys['ArrowUp']) dy -= 1;
@@ -388,13 +404,14 @@
         pass = !!(this.justPressed['KeyK'] || this.justPressed['Numpad2']);
         jump = !!(this.justPressed['KeyL'] || this.justPressed['Numpad3']);
         switchBtn = !!(this.justPressed['KeyU'] || this.justPressed['Numpad0']);
+        turbo = !!(this.keys['ShiftRight'] || this.keys['KeyO']);
       }
 
       if (dx !== 0 && dy !== 0) {
         dx *= 0.7071;
         dy *= 0.7071;
       }
-      return { dx, dy, shoot, pass, jump, switchBtn };
+      return { dx, dy, shoot, pass, jump, switchBtn, turbo };
     }
 
     _loop(timestamp) {
@@ -658,48 +675,22 @@
     }
 
     _controlPlayer(p, input) {
-      const st = this.sprintState[p.teamIdx] || { active: false, timer: 0, dx: 0, dy: 0, level: 0 };
-      let moveX = input.dx;
-      let moveY = input.dy;
-      const hasInput = Math.abs(moveX) > 0.05 || Math.abs(moveY) > 0.05;
+      const isMoving = Math.abs(input.dx) > 0.05 || Math.abs(input.dy) > 0.05;
+      p.sprinting = !!(input.turbo && isMoving);
 
-      if (hasInput) {
-        if (st.active) {
-          st.dx = moveX;
-          st.dy = moveY;
-          // Keep sprint alive while holding direction after double-tap
-          st.timer = Math.max(st.timer, 14);
-        }
-      } else if (st.active && st.timer > 0) {
-        // Grace window between repeated taps: keep running forward smoothly!
-        st.timer--;
-        moveX = st.dx;
-        moveY = st.dy;
-        if (st.timer <= 0) {
-          st.active = false;
-          st.level = 0;
-        }
-      } else {
-        st.active = false;
-        st.level = 0;
-      }
-
-      const isMoving = Math.abs(moveX) > 0.05 || Math.abs(moveY) > 0.05;
-      p.sprinting = st.active && isMoving;
-
-      const sprintMult = p.sprinting ? (st.level >= 2 ? 1.68 : 1.52) : 1.0;
-      const baseSpeed = 2.6 * p.team.stats.speed * sprintMult * (this.ball.owner === p ? 0.94 : 1.0);
-      p.vx = moveX * baseSpeed;
-      p.vy = moveY * baseSpeed * 0.8;
-      if (moveX > 0.1) p.facing = 1;
-      else if (moveX < -0.1) p.facing = -1;
+      const sprintMult = p.sprinting ? 1.64 : 1.0;
+      const baseSpeed = 2.65 * p.team.stats.speed * sprintMult * (this.ball.owner === p ? 0.94 : 1.0);
+      p.vx = input.dx * baseSpeed;
+      p.vy = input.dy * baseSpeed * 0.8;
+      if (input.dx > 0.1) p.facing = 1;
+      else if (input.dx < -0.1) p.facing = -1;
 
       if (p.z === 0) {
         p.state = isMoving ? 'run' : 'idle';
-        if (p.sprinting && isMoving) {
-          p.animTimer += 0.2; // Turbo leg cycle!
+        if (p.sprinting) {
+          p.animTimer += 0.22; // Turbo leg cycle!
           if (this.frame % 3 === 0) {
-            this._spawnParticles(p.x - p.facing * 7, p.y, 2, st.level >= 2 ? '#fde047' : '#e0f2fe', 2, 1.8);
+            this._spawnParticles(p.x - p.facing * 7, p.y, 2, '#fde047', 2, 1.8);
           }
         }
       }
@@ -737,11 +728,15 @@
         } else if (p.z === 0) {
           p.state = 'tackle';
           p.stateTimer = 18;
-          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.8;
+          p.vx = (input.dx !== 0 ? Math.sign(input.dx) : p.facing) * 4.9;
           p.vy = input.dy * 2.2;
           this.audio.kick();
         }
       }
+    }
+
+    _spawnShockwave(x, y, z, color = '#ffffff', maxR = 24) {
+      this.shockwaves.push({ x, y, z, r: 4, maxR, color, life: 16, maxLife: 16 });
     }
 
     _checkCombatHit(attacker, range, knockSpeed, stunDuration, attackKind = 'punch') {
@@ -755,18 +750,21 @@
           const label = isPunch ? (attacker.team.punchName || '¡POW!') : (attacker.team.tackleName || '¡BARRIDA!');
           const color = isPunch ? (attacker.team.punchColor || '#facc15') : (attacker.team.tackleColor || '#38bdf8');
 
+          // Tight, punchy knockback so opponents tumble nearby instead of flying across the field!
+          const tunedKnock = knockSpeed * 0.46 * attacker.team.stats.tackle;
           this._knockOutPlayer(
             target,
-            attacker.facing * knockSpeed * attacker.team.stats.tackle,
-            (target.y - attacker.y) * 0.1,
-            isPunch ? 4.0 : 3.4,
-            stunDuration,
+            attacker.facing * tunedKnock,
+            (target.y - attacker.y) * 0.06,
+            isPunch ? 2.5 : 2.1,
+            Math.round(stunDuration * 0.82),
             { bloodCount: bloodAmt, label, color, dirX: attacker.facing }
           );
+          this._spawnShockwave(target.x, target.y, target.z + 14, color, 20);
 
           // Special profession status effects!
           if ((isPunch && attacker.team.punchShock) || (!isPunch && attacker.team.tackleEffect === 'sparks')) {
-            target.shockTimer = 38;
+            target.shockTimer = 34;
             this.audio.lightning();
           }
 
@@ -913,11 +911,13 @@
         this.audio.superShot();
         this._shake(7, 18);
         this._showBanner(`¡${p.team.superName}!`, p.name, p.team.superColor, 65);
-        this._spawnParticles(this.ball.x, this.ball.y, this.ball.z + 8, p.team.superColor, 18, 4.2);
+        this._spawnShockwave(this.ball.x, this.ball.y, this.ball.z + 8, p.team.superColor, 36);
+        this._spawnParticles(this.ball.x, this.ball.y, this.ball.z + 8, p.team.superColor, 20, 4.4);
       } else {
         this.ball.superType = null;
         this.audio.kick();
-        this._spawnParticles(this.ball.x, this.ball.y, this.ball.z + 6, '#ffffff', 6, 2.0);
+        this._spawnShockwave(this.ball.x, this.ball.y, this.ball.z + 6, '#ffffff', 18);
+        this._spawnParticles(this.ball.x, this.ball.y, this.ball.z + 6, '#ffffff', 7, 2.2);
       }
     }
 
@@ -1237,16 +1237,17 @@
             } else {
               const dir = Math.sign(b.vx) || 1;
               const isElectric = b.superType === 'voltage' || b.superType === 'lightning';
-              const stunLen = b.superType === 'syringe' ? 90 : 68;
-              const bloodAmt = (b.superType === 'pizza' || b.superType === 'syringe') ? 26 : 18;
-              this._knockOutPlayer(p, dir * 6.8, (Math.random() - 0.5) * 2.5, 5.0, stunLen, {
+              const stunLen = b.superType === 'syringe' ? 80 : 58;
+              const bloodAmt = (b.superType === 'pizza' || b.superType === 'syringe') ? 24 : 16;
+              this._knockOutPlayer(p, dir * 3.8, (Math.random() - 0.5) * 1.6, 3.4, stunLen, {
                 bloodCount: bloodAmt,
                 label: isElectric ? '¡10.000V!' : (b.superType === 'syringe' ? '¡SEDADO!' : '¡BRUTAL!'),
                 color: isElectric ? '#38bdf8' : '#ef4444',
                 dirX: dir
               });
+              this._spawnShockwave(p.x, p.y, p.z + 12, isElectric ? '#38bdf8' : '#facc15', 30);
               if (isElectric) {
-                p.shockTimer = 48;
+                p.shockTimer = 44;
                 this.audio.lightning();
               }
               // Jackhammer & Firehose pierce right through!
@@ -1300,48 +1301,95 @@
     }
 
     _updateHazards() {
-      // Lightning puddles
-      if (this.stadium.hazard === 'lightning' && this.puddles.length > 0) {
+      // Random Lightning Strikes anywhere on the pitch (plus water conduction if it hits a puddle!)
+      if (this.stadium.hazard === 'lightning') {
         this.hazardTimer--;
         if (this.hazardTimer <= 0) {
-          const pud = this.puddles[Math.floor(Math.random() * this.puddles.length)];
-          pud.telegraph = 72; // 1.2s warning before strike
-          this.hazardTimer = 260 + Math.floor(Math.random() * 160);
+          // Pick a random spot near the visible camera area so the player sees and dodges it!
+          const minX = Math.max(PITCH_LEFT + 70, this.cameraX + 40);
+          const maxX = Math.min(PITCH_RIGHT - 70, this.cameraX + W - 40);
+          const tx = minX + Math.random() * Math.max(40, maxX - minX);
+          const ty = PITCH_TOP + 20 + Math.random() * (PITCH_BOTTOM - PITCH_TOP - 40);
+          this.lightningTargets.push({ x: tx, y: ty, timer: 64, maxTimer: 64 });
+          this.hazardTimer = 145 + Math.floor(Math.random() * 110);
         }
 
         for (const pud of this.puddles) {
-          if (pud.telegraph > 0) {
-            pud.telegraph--;
-            if (pud.telegraph === 0) {
-              // STRIKE!
-              this.lightningBolts.push({ x: pud.x, y: pud.y, life: 22 });
-              this.audio.lightning();
-              this._shake(7, 16);
-              this._spawnParticles(pud.x, pud.y, 6, '#38bdf8', 16, 3.8);
+          if (pud.electrified > 0) pud.electrified--;
+        }
 
-              // Shock players inside puddle
-              for (const p of this.players) {
-                const dx = (p.x - pud.x) / (pud.rx + 8);
-                const dy = (p.y - pud.y) / (pud.ry + 6);
-                if (dx * dx + dy * dy < 1.15) {
-                  this._knockOutPlayer(p, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 2, 5.2, 55);
-                  p.shockTimer = 50;
-                  this._spawnHitText(p.x, p.y, p.z, 'ZAP!!', '#38bdf8');
-                }
-              }
+        for (let i = this.lightningTargets.length - 1; i >= 0; i--) {
+          const lt = this.lightningTargets[i];
+          lt.timer--;
+          if (lt.timer <= 0) {
+            this.lightningTargets.splice(i, 1);
+            // Generate branched lightning geometry once for crisp rendering
+            const pts = [];
+            let lx = lt.x;
+            let ly = 0;
+            pts.push([lx, ly]);
+            while (ly < lt.y) {
+              ly += 20 + Math.random() * 10;
+              lx = lt.x + (Math.random() - 0.5) * 32;
+              pts.push([lx, Math.min(ly, lt.y)]);
+            }
+            const branches = [];
+            for (let k = 2; k < pts.length - 1; k += 2) {
+              const dir = Math.random() < 0.5 ? -1 : 1;
+              const bx = pts[k][0] + dir * (22 + Math.random() * 24);
+              const by = pts[k][1] + 22 + Math.random() * 24;
+              branches.push([pts[k][0], pts[k][1], bx, by]);
+            }
+            this.lightningBolts.push({ x: lt.x, y: lt.y, life: 24, maxLife: 24, pts, branches });
+            this.scorchMarks.push({ x: lt.x, y: lt.y, life: 420 });
+            if (this.scorchMarks.length > 16) this.scorchMarks.shift();
 
-              // Electrify ball if in puddle!
-              const bdx = (this.ball.x - pud.x) / (pud.rx + 10);
-              const bdy = (this.ball.y - pud.y) / (pud.ry + 10);
-              if (bdx * bdx + bdy * bdy < 1.2) {
-                this.ball.owner = null;
-                this.ball.superType = 'lightning';
-                this.ball.superTimer = 60;
-                this.ball.superOwnerTeam = -1;
-                this.ball.vx = (Math.random() < 0.5 ? -1 : 1) * 7.5;
-                this.ball.vy = (Math.random() - 0.5) * 4;
-                this.ball.vz = 4.5;
+            this.audio.lightning();
+            this._shake(7, 16);
+            this._spawnShockwave(lt.x, lt.y, 2, '#38bdf8', 46);
+            this._spawnParticles(lt.x, lt.y, 6, '#38bdf8', 18, 4.0);
+            this._spawnParticles(lt.x, lt.y, 4, '#fef08a', 10, 3.2);
+
+            // Check if lightning hit a puddle -> electrify entire puddle!
+            let hitPuddle = null;
+            for (const pud of this.puddles) {
+              const dx = (lt.x - pud.x) / (pud.rx + 18);
+              const dy = (lt.y - pud.y) / (pud.ry + 12);
+              if (dx * dx + dy * dy < 1.2) {
+                pud.electrified = 46;
+                hitPuddle = pud;
               }
+            }
+
+            // Shock nearby players (or anyone standing in the electrified puddle!)
+            for (const p of this.players) {
+              const nearStrike = Math.hypot(p.x - lt.x, (p.y - lt.y) * 1.4) < 46;
+              let inElecPuddle = false;
+              if (hitPuddle) {
+                const pdx = (p.x - hitPuddle.x) / (hitPuddle.rx + 8);
+                const pdy = (p.y - hitPuddle.y) / (hitPuddle.ry + 6);
+                inElecPuddle = pdx * pdx + pdy * pdy < 1.15;
+              }
+              if (nearStrike || inElecPuddle) {
+                this._knockOutPlayer(p, (Math.random() - 0.5) * 2.6, (Math.random() - 0.5) * 1.6, 3.4, 48, {
+                  bloodCount: 8,
+                  label: inElecPuddle ? '¡AGUA ELÉCTRICA!' : '¡ZAP!!',
+                  color: '#38bdf8'
+                });
+                p.shockTimer = 46;
+              }
+            }
+
+            // Electrify ball if near strike or in electrified puddle!
+            const ballNear = Math.hypot(this.ball.x - lt.x, (this.ball.y - lt.y) * 1.3) < 48;
+            if (ballNear) {
+              this.ball.owner = null;
+              this.ball.superType = 'lightning';
+              this.ball.superTimer = 60;
+              this.ball.superOwnerTeam = -1;
+              this.ball.vx = (Math.random() < 0.5 ? -1 : 1) * 7.5;
+              this.ball.vy = (Math.random() - 0.5) * 3.5;
+              this.ball.vz = 4.2;
             }
           }
         }
@@ -1354,25 +1402,32 @@
 
       // Roaming Desert Tornadoes
       for (const t of this.tornadoes) {
-        t.phase += 0.22;
+        t.phase += 0.24;
         t.x += t.vx;
         t.y += t.vy;
-        if (t.x < PITCH_LEFT + 90 || t.x > PITCH_RIGHT - 90) t.vx = -t.vx;
-        if (t.y < PITCH_TOP + 16 || t.y > PITCH_BOTTOM - 16) t.vy = -t.vy;
+        if (t.x < PITCH_LEFT + 110 || t.x > PITCH_RIGHT - 110) t.vx = -t.vx;
+        if (t.y < PITCH_TOP + 20 || t.y > PITCH_BOTTOM - 20) t.vy = -t.vy;
+
+        if (this.frame % 4 === 0) {
+          this._spawnParticles(t.x + (Math.random() - 0.5) * 18, t.y, 2, '#d97706', 1, 1.5);
+        }
 
         for (const p of this.players) {
           if (p.role === 'gk' || p.stunTimer > 0) continue;
-          if (Math.hypot(p.x - t.x, p.y - t.y) < 22) {
-            this._knockOutPlayer(p, (Math.random() - 0.5) * 5.5, (Math.random() - 0.5) * 3.5, 7.2, 60);
-            this._spawnHitText(p.x, p.y, p.z, 'WHOOSH!', '#fde68a');
+          if (Math.hypot(p.x - t.x, p.y - t.y) < 24) {
+            this._knockOutPlayer(p, (Math.random() - 0.5) * 3.0, (Math.random() - 0.5) * 2.0, 5.4, 52, {
+              bloodCount: 4,
+              label: '¡TORNADO!',
+              color: '#fde68a'
+            });
             this.audio.tornado();
           }
         }
 
-        if (!this.ball.owner && Math.hypot(this.ball.x - t.x, this.ball.y - t.y) < 24) {
-          this.ball.vx = (Math.random() - 0.5) * 7.5;
-          this.ball.vy = (Math.random() - 0.5) * 5.0;
-          this.ball.vz = 6.8;
+        if (!this.ball.owner && Math.hypot(this.ball.x - t.x, this.ball.y - t.y) < 26) {
+          this.ball.vx = (Math.random() - 0.5) * 7.0;
+          this.ball.vy = (Math.random() - 0.5) * 4.5;
+          this.ball.vz = 6.2;
           this.audio.tornado();
         }
       }
@@ -1394,9 +1449,21 @@
         if (pt.life <= 0) this.particles.splice(i, 1);
       }
 
+      for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+        const sw = this.shockwaves[i];
+        sw.life--;
+        sw.r += (sw.maxR - sw.r) * 0.28;
+        if (sw.life <= 0) this.shockwaves.splice(i, 1);
+      }
+
       for (let i = this.bloodDecals.length - 1; i >= 0; i--) {
         this.bloodDecals[i].life--;
         if (this.bloodDecals[i].life <= 0) this.bloodDecals.splice(i, 1);
+      }
+
+      for (let i = this.scorchMarks.length - 1; i >= 0; i--) {
+        this.scorchMarks[i].life--;
+        if (this.scorchMarks[i].life <= 0) this.scorchMarks.splice(i, 1);
       }
 
       for (let i = this.hitTexts.length - 1; i >= 0; i--) {
@@ -1598,8 +1665,10 @@
       ctx.translate(-Math.round(this.cameraX), 0);
 
       this.renderer.renderPitch(ctx, this);
+      this.renderer.renderScorchMarks(ctx, this.scorchMarks);
       this.renderer.renderBloodDecals(ctx, this.bloodDecals);
       this.renderer.renderPuddles(ctx, this);
+      this.renderer.renderLightningTargets(ctx, this);
       this.renderer.renderGoalBack(ctx, this, true);
       this.renderer.renderGoalBack(ctx, this, false);
 
@@ -1619,6 +1688,7 @@
       this.renderer.renderGoalFront(ctx, this, true);
       this.renderer.renderGoalFront(ctx, this, false);
       this.renderer.renderLightning(ctx, this);
+      this.renderer.renderShockwaves(ctx, this.shockwaves);
       this.renderer.renderParticles(ctx, this.particles);
 
       // Comic impact popups (POW!, CRACK!, ZAP!)

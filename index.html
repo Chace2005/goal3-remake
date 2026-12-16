@@ -266,8 +266,19 @@
       height: auto;
       border-radius: 999px;
       padding: 6px 14px;
-      background: rgba(202, 138, 4, 0.48);
+      background: rgba(100, 116, 139, 0.5);
       font-size: 0.72rem;
+    }
+    .arc-btn.btn-turbo {
+      width: auto;
+      height: auto;
+      border-radius: 999px;
+      padding: 8px 18px;
+      background: rgba(234, 88, 12, 0.6);
+      border-color: rgba(254, 240, 138, 0.75);
+      color: #fef08a;
+      font-size: 0.82rem;
+      letter-spacing: 0.5px;
     }
     .arc-btn.pressed,
     .arc-btn:active {
@@ -371,6 +382,7 @@
         <div class="action-cluster">
           <div class="action-row-top">
             <button class="arc-btn btn-switch" data-touch="switch">🔄 CAMBIAR</button>
+            <button class="arc-btn btn-turbo" data-touch="turbo">⚡ TURBO</button>
           </div>
           <div class="action-row-main">
             <button class="arc-btn btn-pass" data-touch="pass">
@@ -429,14 +441,14 @@
   <div class="controls-grid">
     <div>
       <strong>Controles 1P (vs CPU):</strong><br />
-      Mover: <kbd>Flechas</kbd> o <kbd>WASD</kbd> · <strong>Correr rápido (Sprint):</strong> <kbd>→ →</kbd> o <kbd>← ←</kbd> (doble toque)<br />
+      Mover: <kbd>Flechas</kbd> o <kbd>WASD</kbd> · <strong>⚡ TURBO (correr rápido):</strong> mantener <kbd>Shift</kbd>, <kbd>E</kbd> o botón <strong>⚡ TURBO</strong><br />
       Tiro / Golpe con herramienta: <kbd>Z</kbd> o <kbd>F</kbd><br />
-      Pase / Barrida: <kbd>X</kbd> o <kbd>G</kbd> · Salto / Chilena: <kbd>C</kbd>, <kbd>H</kbd> o <kbd>Espacio</kbd> · Cambiar: <kbd>Shift</kbd>
+      Pase / Barrida: <kbd>X</kbd> o <kbd>G</kbd> · Salto / Chilena: <kbd>C</kbd>, <kbd>H</kbd> o <kbd>Espacio</kbd> · Cambiar: <kbd>V</kbd> o <kbd>Q</kbd>
     </div>
     <div>
       <strong>Controles 2P Local:</strong><br />
-      <strong>P1:</strong> <kbd>WASD</kbd> (doble toque = Sprint) + <kbd>F</kbd> (Tiro/Golpe) + <kbd>G</kbd> (Pase/Barrida) + <kbd>H</kbd> (Salto)<br />
-      <strong>P2:</strong> <kbd>Flechas</kbd> (doble toque = Sprint) + <kbd>J</kbd> (Tiro/Golpe) + <kbd>K</kbd> (Pase/Barrida) + <kbd>L</kbd> (Salto)
+      <strong>P1:</strong> <kbd>WASD</kbd> + <kbd>Shift Izq</kbd>/<kbd>E</kbd> (Turbo) + <kbd>F</kbd> (Tiro/Golpe) + <kbd>G</kbd> (Pase/Barrida) + <kbd>H</kbd> (Salto)<br />
+      <strong>P2:</strong> <kbd>Flechas</kbd> + <kbd>Shift Der</kbd>/<kbd>O</kbd> (Turbo) + <kbd>J</kbd> (Tiro/Golpe) + <kbd>K</kbd> (Pase/Barrida) + <kbd>L</kbd> (Salto)
     </div>
     <div>
       <strong>Supertiros y Pantalla Completa:</strong><br />
